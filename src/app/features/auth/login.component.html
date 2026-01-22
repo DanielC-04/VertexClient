@@ -1,0 +1,143 @@
+<!-- Login Component Template - Angular 21 Control Flow -->
+<div class="auth-container">
+  <div class="auth-card">
+    <div class="auth-header">
+      <h1>{{ showRegister() ? 'Registro' : 'Iniciar Sesión' }}</h1>
+      <p>Smart Resume Tracker</p>
+    </div>
+
+    <!-- Error Message (Control Flow @if) -->
+    @if (error$ | async; as error) {
+      <div class="alert alert-error">
+        {{ error }}
+      </div>
+    }
+
+    <!-- Login Form (Control Flow @if) -->
+    @if (!showRegister()) {
+      <form [formGroup]="loginForm" (ngSubmit)="onLogin()" class="auth-form">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input 
+            id="email"
+            type="email" 
+            formControlName="email"
+            placeholder="tu@email.com"
+            [class.error]="isFieldInvalid(loginForm, 'email')"
+          />
+          @if (isFieldInvalid(loginForm, 'email')) {
+            <span class="error-message">{{ getFieldError(loginForm, 'email') }}</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="password">Contraseña</label>
+          <input 
+            id="password"
+            type="password" 
+            formControlName="password"
+            placeholder="••••••••"
+            [class.error]="isFieldInvalid(loginForm, 'password')"
+          />
+          @if (isFieldInvalid(loginForm, 'password')) {
+            <span class="error-message">{{ getFieldError(loginForm, 'password') }}</span>
+          }
+        </div>
+
+        <button 
+          type="submit" 
+          class="btn btn-primary"
+          [disabled]="(loading$ | async) || loginForm.invalid"
+        >
+          @if (loading$ | async) {
+            <span>Ingresando...</span>
+          } @else {
+            <span>Iniciar Sesión</span>
+          }
+        </button>
+      </form>
+    }
+
+    <!-- Register Form (Control Flow @if) -->
+    @if (showRegister()) {
+      <form [formGroup]="registerForm" (ngSubmit)="onRegister()" class="auth-form">
+        <div class="form-group">
+          <label for="fullName">Nombre Completo</label>
+          <input 
+            id="fullName"
+            type="text" 
+            formControlName="fullName"
+            placeholder="Juan Pérez"
+            [class.error]="isFieldInvalid(registerForm, 'fullName')"
+          />
+          @if (isFieldInvalid(registerForm, 'fullName')) {
+            <span class="error-message">{{ getFieldError(registerForm, 'fullName') }}</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="regEmail">Email</label>
+          <input 
+            id="regEmail"
+            type="email" 
+            formControlName="email"
+            placeholder="tu@email.com"
+            [class.error]="isFieldInvalid(registerForm, 'email')"
+          />
+          @if (isFieldInvalid(registerForm, 'email')) {
+            <span class="error-message">{{ getFieldError(registerForm, 'email') }}</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword">Contraseña</label>
+          <input 
+            id="regPassword"
+            type="password" 
+            formControlName="password"
+            placeholder="••••••••"
+            [class.error]="isFieldInvalid(registerForm, 'password')"
+          />
+          @if (isFieldInvalid(registerForm, 'password')) {
+            <span class="error-message">{{ getFieldError(registerForm, 'password') }}</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword">Confirmar Contraseña</label>
+          <input 
+            id="confirmPassword"
+            type="password" 
+            formControlName="confirmPassword"
+            placeholder="••••••••"
+            [class.error]="isFieldInvalid(registerForm, 'confirmPassword')"
+          />
+          @if (registerForm.errors?.['passwordMismatch'] && registerForm.touched) {
+            <span class="error-message">Las contraseñas no coinciden</span>
+          }
+        </div>
+
+        <button 
+          type="submit" 
+          class="btn btn-primary"
+          [disabled]="(loading$ | async) || registerForm.invalid"
+        >
+          @if (loading$ | async) {
+            <span>Registrando...</span>
+          } @else {
+            <span>Registrarse</span>
+          }
+        </button>
+      </form>
+    }
+
+    <!-- Toggle Link -->
+    <div class="auth-footer">
+      @if (!showRegister()) {
+        <p>¿No tienes cuenta? <a (click)="toggleForm()">Regístrate aquí</a></p>
+      } @else {
+        <p>¿Ya tienes cuenta? <a (click)="toggleForm()">Inicia sesión</a></p>
+      }
+    </div>
+  </div>
+</div>

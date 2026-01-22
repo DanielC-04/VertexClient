@@ -1,0 +1,153 @@
+<!-- Experience Component Template - Angular 21 Control Flow -->
+<div class="onboarding-container">
+  <div class="onboarding-card">
+    <!-- Header -->
+    <div class="step-header">
+      <div class="step-indicator">
+        <span class="step-badge">Paso {{ currentStep() }} de 3</span>
+      </div>
+      <h1>Experiencia Laboral</h1>
+      <p>Comparte tu trayectoria profesional</p>
+    </div>
+
+    <!-- Form -->
+    <form [formGroup]="experienceForm" class="onboarding-form">
+      <!-- Jobs Section -->
+      <div class="jobs-section">
+        <div class="section-header">
+          <h2>Empleos</h2>
+          <button type="button" class="btn btn-secondary" (click)="addJob()">
+            + Agregar Empleo
+          </button>
+        </div>
+
+        <!-- Jobs FormArray (Control Flow @for) -->
+        <div formArrayName="jobs" class="jobs-list">
+          @for (job of jobs.controls; track $index) {
+            <div [formGroupName]="$index" class="job-item">
+              <div class="job-header">
+                <span class="job-number">Empleo {{ $index + 1 }}</span>
+                <button 
+                  type="button" 
+                  class="btn-remove" 
+                  (click)="removeJob($index)"
+                  [disabled]="jobs.length === 1"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div class="job-fields">
+                <!-- Row 1: Empresa y Cargo -->
+                <div class="job-row">
+                  <div class="form-group">
+                    <label>Empresa *</label>
+                    <input 
+                      type="text" 
+                      formControlName="company"
+                      placeholder="ej: Microsoft, Google"
+                      [class.error]="isJobFieldInvalid($index, 'company')"
+                    />
+                    @if (isJobFieldInvalid($index, 'company')) {
+                      <span class="error-message">{{ getJobFieldError($index, 'company') }}</span>
+                    }
+                  </div>
+
+                  <div class="form-group">
+                    <label>Cargo *</label>
+                    <input 
+                      type="text" 
+                      formControlName="position"
+                      placeholder="ej: Senior Developer"
+                      [class.error]="isJobFieldInvalid($index, 'position')"
+                    />
+                    @if (isJobFieldInvalid($index, 'position')) {
+                      <span class="error-message">{{ getJobFieldError($index, 'position') }}</span>
+                    }
+                  </div>
+                </div>
+
+                <!-- Row 2: Fechas -->
+                <div class="job-row">
+                  <div class="form-group">
+                    <label>Fecha Inicio *</label>
+                    <input 
+                      type="date" 
+                      formControlName="startDate"
+                      [class.error]="isJobFieldInvalid($index, 'startDate')"
+                    />
+                    @if (isJobFieldInvalid($index, 'startDate')) {
+                      <span class="error-message">{{ getJobFieldError($index, 'startDate') }}</span>
+                    }
+                  </div>
+
+                  <div class="form-group">
+                    <label>Fecha Fin</label>
+                    <input 
+                      type="date" 
+                      formControlName="endDate"
+                      [class.error]="isJobFieldInvalid($index, 'endDate')"
+                    />
+                  </div>
+                </div>
+
+                <!-- Checkbox: Trabajo Actual -->
+                <div class="form-group-checkbox">
+                  <label>
+                    <input 
+                      type="checkbox" 
+                      formControlName="isCurrent"
+                      (change)="onCurrentJobChange($index)"
+                    />
+                    <span>Trabajo actual</span>
+                  </label>
+                </div>
+
+                <!-- Descripción -->
+                <div class="form-group">
+                  <label>Descripción del Puesto * (mínimo 20 caracteres)</label>
+                  <textarea 
+                    formControlName="description"
+                    rows="4"
+                    placeholder="Describe tus responsabilidades, logros y tecnologías utilizadas..."
+                    [class.error]="isJobFieldInvalid($index, 'description')"
+                  ></textarea>
+                  <small class="char-count">
+                    {{ jobs.at($index).get('description')?.value?.length || 0 }} / 20 caracteres mínimo
+                  </small>
+                  @if (isJobFieldInvalid($index, 'description')) {
+                    <span class="error-message">{{ getJobFieldError($index, 'description') }}</span>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- No jobs message (Control Flow @if) -->
+          @if (jobs.length === 0) {
+            <p class="empty-message">No hay empleos agregados. Haz clic en "Agregar Empleo".</p>
+          }
+        </div>
+      </div>
+
+      <!-- Form Actions -->
+      <div class="form-actions">
+        <button type="button" class="btn btn-outline" (click)="onPrevious()">
+          ← Anterior
+        </button>
+        <button 
+          type="button" 
+          class="btn btn-success" 
+          (click)="onComplete()"
+          [disabled]="(loading$ | async) || (saving$ | async) || experienceForm.invalid"
+        >
+          @if ((loading$ | async) || (saving$ | async)) {
+            <span>Procesando...</span>
+          } @else {
+            <span>✓ Completar Onboarding</span>
+          }
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
