@@ -4,6 +4,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import { map, catchError, exhaustMap, tap } from 'rxjs/operators';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import { AuthService } from '../../services';
 import { NotificationService } from '../../services/notification.service';
 import * as AuthActions from './auth.actions';
@@ -20,6 +21,7 @@ export class AuthEffects {
   private notificationService = inject(NotificationService);
   private router = inject(Router);
   private store = inject(Store);
+  private message = inject(NzMessageService);
 
   /**
    * Effect: Login
@@ -56,6 +58,9 @@ export class AuthEffects {
           
           console.log('✅ Login exitoso. Token guardado:', token.substring(0, 20) + '...');
           console.log('✅ Usuario:', user);
+          
+          // Mostrar mensaje de éxito
+          this.message.success(`¡Bienvenido ${user.fullName}!`);
           
           // Iniciar conexión SignalR (solo se creará si no existe)
           this.notificationService.startConnection();
@@ -116,6 +121,9 @@ export class AuthEffects {
           
           console.log('✅ Registro exitoso. Token guardado:', token.substring(0, 20) + '...');
           console.log('✅ Usuario:', user);
+          
+          // Mostrar mensaje de éxito
+          this.message.success(`¡Cuenta creada exitosamente! Bienvenido ${user.fullName}`);
           
           // Iniciar conexión SignalR (solo se creará si no existe)
           this.notificationService.startConnection();

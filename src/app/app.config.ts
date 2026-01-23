@@ -4,6 +4,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideStore } from '@ngrx/store';
 import { provideEffects } from '@ngrx/effects';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
+import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 
 import { routes } from './app.routes';
 import { authInterceptor } from './core/interceptors';
@@ -33,6 +34,9 @@ export const appConfig: ApplicationConfig = {
       withInterceptors([authInterceptor])
     ),
     
+    // Animations para ng-zorro
+    provideAnimationsAsync(),
+    
     // NgRx Store
     provideStore({
       auth: authReducer,
@@ -49,6 +53,9 @@ export const appConfig: ApplicationConfig = {
       autoPause: true,
       trace: false,
       traceLimit: 75
-    }), provideNzI18n(en_US)
+    }), 
+    
+    // ng-zorro i18n
+    provideNzI18n(en_US)
   ]
 };

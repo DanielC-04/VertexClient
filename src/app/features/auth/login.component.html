@@ -41,13 +41,6 @@
         </button>
       </div>
 
-      <!-- Error Message (Control Flow @if) -->
-      @if (error$ | async; as error) {
-        <div class="alert alert-error">
-          {{ error }}
-        </div>
-      }
-
       <!-- Login Form (Control Flow @if) -->
       @if (!showRegister()) {
         <form [formGroup]="loginForm" (ngSubmit)="onLogin()" class="auth-form">

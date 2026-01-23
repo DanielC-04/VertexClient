@@ -5,12 +5,13 @@
 }
 
 .onboarding-card {
-  max-width: 900px;
+  max-width: 1140px;
   margin: 0 auto;
   background: white;
   border-radius: 12px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  padding: 40px;
+  padding: 56px 40px;
+  position: relative;
 }
 
 .step-header {
@@ -30,6 +31,24 @@
   border-radius: 20px;
   font-size: 14px;
   font-weight: 600;
+}
+
+/* Top-centered badge variant to match profile step */
+.step-badge-top {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  justify-content: center;
+  color: white;
+  background: var(--primary);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  width: max-content;
+  font-size: 13px;
+  box-shadow: 0 6px 18px rgba(16,185,129,0.12);
 }
 
 .step-header h1 {
@@ -189,7 +208,7 @@
 
 .job-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 2fr 1fr;
   gap: 16px;
 }
 
@@ -214,48 +233,34 @@
 }
 
 .btn {
-  padding: 14px 28px;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.btn-success {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
-  flex: 1;
-}
-
-.btn-success:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 20px rgba(16, 185, 129, 0.4);
-}
-
-.btn-success:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.btn-outline {
-  background: white;
-  color: #10b981;
-  border: 2px solid #10b981;
-}
-
-.btn-outline:hover {
-  background: #f0fdf4;
-}
-
-.btn-secondary {
-  background: #10b981;
-  color: white;
-  padding: 10px 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-weight: 700;
   font-size: 14px;
+  cursor: pointer;
 }
 
-.btn-secondary:hover {
-  background: #059669;
+.btn-primary, .btn-success {
+  background: var(--primary-gradient);
+  color: #ffffff;
+  flex: 1;
+  box-shadow: 0 10px 24px rgba(16,185,129,0.12);
 }
+
+.btn-primary:hover:not(:disabled), .btn-success:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 36px rgba(16,185,129,0.18);
+}
+
+.btn-primary:disabled, .btn-success:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-outline { background: white; color: var(--primary); border: 1px solid #eef6f3; }
+
+.btn-outline:hover:not(:disabled) { background: #f8fafc; }
+
+.btn-secondary { background: #ffffff; color: #0f172a; border: 1px solid #e6eef6; padding: 12px 18px; }
+
+.btn-secondary:hover:not(:disabled) { background: #f8fafc; }

@@ -4,10 +4,20 @@ import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators } fr
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { take } from 'rxjs/operators';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import * as OnboardingActions from '../../core/store/onboarding/onboarding.actions';
 import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
 import * as AuthSelectors from '../../core/store/auth/auth.selectors';
 import { ProfileData, Skill } from '../../core/models';
+import { 
+  noEmojiValidator, 
+  safeTextValidator, 
+  maxLengthWithMessage,
+  minLengthWithMessage,
+  noWhitespaceValidator,
+  numberRangeValidator
+} from '../../core/validators';
+import { getSkillFieldError, ValidationMessages } from '../../core/validators';
 
 /**
  * Profile Component - Standalone (Angular 21)
@@ -24,12 +34,14 @@ import { ProfileData, Skill } from '../../core/models';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './profile.component.html',
-  styleUrl: './profile.component.css'
+  styleUrl: './profile.component.css',
+  providers: [NzMessageService]
 })
 export class ProfileComponent implements OnInit {
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private router = inject(Router);
+  private message = inject(NzMessageService);
 
   // Signals
   currentStep = signal(2);
@@ -51,7 +63,14 @@ export class ProfileComponent implements OnInit {
 
   constructor() {
     this.profileForm = this.fb.group({
-      summary: ['', [Validators.required, Validators.minLength(20)]],
+      summary: ['', [
+        Validators.required,
+        noWhitespaceValidator(),
+        minLengthWithMessage(20),
+        maxLengthWithMessage(500),
+        noEmojiValidator(),
+        safeTextValidator()
+      ]],
       skills: this.fb.array([], Validators.required)
     });
   }
@@ -91,9 +110,19 @@ export class ProfileComponent implements OnInit {
    */
   createSkillFormGroup(skill?: Skill): FormGroup {
     return this.fb.group({
-      name: [skill?.name || '', [Validators.required, Validators.minLength(2)]],
+      name: [skill?.name || '', [
+        Validators.required,
+        noWhitespaceValidator(),
+        minLengthWithMessage(2),
+        maxLengthWithMessage(50),
+        noEmojiValidator(),
+        safeTextValidator()
+      ]],
       level: [skill?.level || 'Básico', Validators.required],
-      yearsOfExperience: [skill?.yearsOfExperience || 0, [Validators.required, Validators.min(0), Validators.max(50)]]
+      yearsOfExperience: [skill?.yearsOfExperience || 0, [
+        Validators.required,
+        numberRangeValidator(0, 50)
+      ]]
     });
   }
 
@@ -110,8 +139,9 @@ export class ProfileComponent implements OnInit {
   removeSkill(index: number): void {
     if (this.skills.length > 1) {
       this.skills.removeAt(index);
+      this.message.success('Habilidad eliminada correctamente');
     } else {
-      alert('Debes tener al menos una habilidad');
+      this.message.warning(ValidationMessages.profile.atLeastOneSkill);
     }
   }
 
@@ -168,7 +198,7 @@ export class ProfileComponent implements OnInit {
         
         if (!user || !user.email) {
           console.error('❌ No hay usuario autenticado');
-          alert('Error: No se pudo obtener la información del usuario. Por favor, inicia sesión nuevamente.');
+          this.message.error('Error: No se pudo obtener la información del usuario. Por favor, inicia sesión nuevamente.');
           return;
         }
         
@@ -207,7 +237,8 @@ export class ProfileComponent implements OnInit {
       });
     } else {
       this.profileForm.markAllAsTouched();
-      alert('Por favor completa todos los campos requeridos');
+      this.message.error('Por favor completa todos los campos requeridos correctamente');
+      this.showValidationErrors();
     }
   }
 
@@ -241,5 +272,63 @@ export class ProfileComponent implements OnInit {
       return `Mínimo ${minLength} caracteres`;
     }
     return '';
+  }
+
+  getSkillFieldError(index: number, fieldName: string): string {
+    const field = this.skills.at(index).get(fieldName);
+    return getSkillFieldError(field, fieldName as 'name' | 'level' | 'yearsOfExperience');
+  }
+
+  /**
+   * Mostrar errores de validación específicos
+   */
+  private showValidationErrors(): void {
+    // Validar summary
+    const summaryControl = this.profileForm.get('summary');
+    if (summaryControl?.invalid && summaryControl?.touched) {
+      const errors = summaryControl.errors;
+      if (errors) {
+        if (errors['required']) {
+          this.message.warning(ValidationMessages.profile.summaryRequired);
+        } else if (errors['minlength']) {
+          this.message.warning(ValidationMessages.profile.summaryMinLength);
+        } else if (errors['maxlength']) {
+          this.message.warning(ValidationMessages.profile.summaryMaxLength);
+        } else if (errors['containsEmoji']) {
+          this.message.warning('El resumen no puede contener emojis');
+        } else if (errors['unsafeCharacters']) {
+          this.message.warning('El resumen contiene caracteres no permitidos');
+        }
+      }
+    }
+
+    // Validar skills
+    if (this.skills.length === 0) {
+      this.message.warning(ValidationMessages.profile.atLeastOneSkill);
+      return;
+    }
+
+    // Mostrar primer error de skill encontrado
+    for (let i = 0; i < this.skills.length; i++) {
+      const skillGroup = this.skills.at(i);
+      
+      const nameControl = skillGroup.get('name');
+      if (nameControl?.invalid && nameControl?.touched) {
+        this.message.warning(`Habilidad ${i + 1}: ${getSkillFieldError(nameControl, 'name')}`);
+        return;
+      }
+
+      const levelControl = skillGroup.get('level');
+      if (levelControl?.invalid && levelControl?.touched) {
+        this.message.warning(`Habilidad ${i + 1}: ${getSkillFieldError(levelControl, 'level')}`);
+        return;
+      }
+
+      const yearsControl = skillGroup.get('yearsOfExperience');
+      if (yearsControl?.invalid && yearsControl?.touched) {
+        this.message.warning(`Habilidad ${i + 1}: ${getSkillFieldError(yearsControl, 'yearsOfExperience')}`);
+        return;
+      }
+    }
   }
 }

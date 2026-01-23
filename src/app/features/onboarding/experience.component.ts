@@ -5,27 +5,20 @@ import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { combineLatest } from 'rxjs';
 import { take } from 'rxjs/operators';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import * as OnboardingActions from '../../core/store/onboarding/onboarding.actions';
 import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
 import * as AuthSelectors from '../../core/store/auth/auth.selectors';
 import { ExperienceData, Job } from '../../core/models';
-
-/**
- * Validador personalizado: fecha no puede ser futura
- */
-function dateNotFutureValidator(control: AbstractControl): ValidationErrors | null {
-  if (!control.value) return null;
-  
-  const inputDate = new Date(control.value);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0); // Resetear horas para comparación de fecha solamente
-  
-  if (inputDate > today) {
-    return { futureDate: true };
-  }
-  
-  return null;
-}
+import {
+  noEmojiValidator,
+  safeTextValidator,
+  maxLengthWithMessage,
+  minLengthWithMessage,
+  noWhitespaceValidator,
+  dateNotFutureValidator
+} from '../../core/validators';
+import { getJobFieldError, ValidationMessages } from '../../core/validators';
 
 /**
  * Experience Component - Standalone (Angular 21)
@@ -42,12 +35,14 @@ function dateNotFutureValidator(control: AbstractControl): ValidationErrors | nu
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './experience.component.html',
-  styleUrl: './experience.component.css'
+  styleUrl: './experience.component.css',
+  providers: [NzMessageService]
 })
 export class ExperienceComponent implements OnInit {
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private router = inject(Router);
+  private message = inject(NzMessageService);
 
   // Signals
   currentStep = signal(3);
@@ -108,10 +103,29 @@ export class ExperienceComponent implements OnInit {
    */
   createJobFormGroup(job?: Job): FormGroup {
     return this.fb.group({
-      company: [job?.company || '', [Validators.required, Validators.minLength(2)]],
-      position: [job?.position || '', [Validators.required, Validators.minLength(2)]],
-      startDate: [job?.startDate || '', [Validators.required, dateNotFutureValidator]],
-      endDate: [{ value: job?.endDate || '', disabled: job?.isCurrent || false }, [dateNotFutureValidator]],
+      company: [job?.company || '', [
+        Validators.required,
+        noWhitespaceValidator(),
+        minLengthWithMessage(2),
+        maxLengthWithMessage(100),
+        noEmojiValidator(),
+        safeTextValidator()
+      ]],
+      position: [job?.position || '', [
+        Validators.required,
+        noWhitespaceValidator(),
+        minLengthWithMessage(2),
+        maxLengthWithMessage(100),
+        noEmojiValidator(),
+        safeTextValidator()
+      ]],
+      startDate: [job?.startDate || '', [
+        Validators.required,
+        dateNotFutureValidator()
+      ]],
+      endDate: [{ value: job?.endDate || '', disabled: job?.isCurrent || false }, [
+        dateNotFutureValidator()
+      ]],
       isCurrent: [job?.isCurrent || false]
     });
   }
@@ -129,8 +143,9 @@ export class ExperienceComponent implements OnInit {
   removeJob(index: number): void {
     if (this.jobs.length > 1) {
       this.jobs.removeAt(index);
+      this.message.success('Empleo eliminado correctamente');
     } else {
-      alert('Debes tener al menos un empleo');
+      this.message.warning(ValidationMessages.experience.atLeastOneJob);
     }
   }
 
@@ -217,26 +232,25 @@ export class ExperienceComponent implements OnInit {
         }));
 
         // Guardar progreso del paso 3 marcándolo como completado
-        // Esto hace que el backend guarde con isCompleted=true
+        // El backend debería disparar la notificación SignalR automáticamente
         this.store.dispatch(OnboardingActions.saveProgress({
           currentStep: 3,
           formData: completeFormData,
           isCompleted: true // <-- Marcar como completado
         }));
-
-        // NOTA: Ya no llamamos a completeOnboarding() separadamente
-        // El backend maneja la notificación cuando recibe isCompleted=true
         
         console.log('🎉 Completando onboarding con isCompleted=true...');
+        console.log('⏳ Esperando notificación SignalR del backend...');
         
-        // Esperar un momento y luego navegar al dashboard
+        // Esperar para que llegue la notificación SignalR antes de navegar
         setTimeout(() => {
           this.router.navigate(['/dashboard']);
-        }, 1500);
+        }, 3000);
       });
     } else {
       this.experienceForm.markAllAsTouched();
-      alert('Por favor completa todos los campos requeridos');
+      this.message.error('Por favor completa todos los campos requeridos correctamente');
+      this.showValidationErrors();
     }
   }
 
@@ -258,14 +272,47 @@ export class ExperienceComponent implements OnInit {
 
   getJobFieldError(index: number, fieldName: string): string {
     const field = this.jobs.at(index).get(fieldName);
-    if (!field?.errors || !field?.touched) return '';
+    return getJobFieldError(field, fieldName as 'company' | 'position' | 'startDate' | 'endDate');
+  }
 
-    if (field.errors['required']) return 'Este campo es requerido';
-    if (field.errors['minlength']) {
-      const minLength = field.errors['minlength'].requiredLength;
-      return `Mínimo ${minLength} caracteres`;
+  /**
+   * Mostrar errores de validación específicos
+   */
+  private showValidationErrors(): void {
+    // Validar que haya al menos un job
+    if (this.jobs.length === 0) {
+      this.message.warning(ValidationMessages.experience.atLeastOneJob);
+      return;
     }
-    if (field.errors['futureDate']) return 'La fecha no puede ser futura';
-    return '';
+
+    // Mostrar primer error encontrado en jobs
+    for (let i = 0; i < this.jobs.length; i++) {
+      const jobGroup = this.jobs.at(i);
+      
+      const companyControl = jobGroup.get('company');
+      if (companyControl?.invalid && companyControl?.touched) {
+        this.message.warning(`Empleo ${i + 1}: ${getJobFieldError(companyControl, 'company')}`);
+        return;
+      }
+
+      const positionControl = jobGroup.get('position');
+      if (positionControl?.invalid && positionControl?.touched) {
+        this.message.warning(`Empleo ${i + 1}: ${getJobFieldError(positionControl, 'position')}`);
+        return;
+      }
+
+      const startDateControl = jobGroup.get('startDate');
+      if (startDateControl?.invalid && startDateControl?.touched) {
+        this.message.warning(`Empleo ${i + 1}: ${getJobFieldError(startDateControl, 'startDate')}`);
+        return;
+      }
+
+      const endDateControl = jobGroup.get('endDate');
+      const isCurrent = jobGroup.get('isCurrent')?.value;
+      if (!isCurrent && endDateControl?.invalid && endDateControl?.touched) {
+        this.message.warning(`Empleo ${i + 1}: ${getJobFieldError(endDateControl, 'endDate')}`);
+        return;
+      }
+    }
   }
 }

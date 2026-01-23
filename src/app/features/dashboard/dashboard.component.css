@@ -291,6 +291,33 @@
   border: 1px solid #d1fae5;
 }
 
+/* Prevent long text from overflowing card boundaries */
+.value,
+.company,
+.dates,
+.info-item .value,
+.experience-item h5,
+.experience-item-compact h5,
+.skill-tag {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Ensure labels and values respect container width */
+.info-item .value {
+  display: block;
+  max-width: 100%;
+}
+
+/* Truncate extremely long single-word strings with ellipsis where appropriate */
+.card .value.truncate,
+.card .company.truncate {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Empty State */
 .empty-message {
   color: #9ca3af;

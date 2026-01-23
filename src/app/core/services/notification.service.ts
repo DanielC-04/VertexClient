@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import * as signalR from '@microsoft/signalr';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import { environment } from '../../../environments/environment';
 import { Notification, NotificationType, OnboardingCompletedMessage } from '../models';
 import { AuthService } from './auth.service';
@@ -18,6 +19,7 @@ import { AuthService } from './auth.service';
 })
 export class NotificationService {
   private authService = inject(AuthService);
+  private message = inject(NzMessageService);
   private hubConnection: signalR.HubConnection | null = null;
 
   // Signals para reactividad (Angular 21)
@@ -80,8 +82,18 @@ export class NotificationService {
     // Escuchar mensaje "OnboardingProgress" (actualiza progreso en tiempo real)
     this.hubConnection.on('OnboardingProgress', (data: any) => {
       console.log('📊 Progreso de onboarding recibido:', data);
+      console.log('   - currentStep:', data.currentStep);
+      console.log('   - isCompleted:', data.isCompleted);
+      console.log('   - message:', data.message);
       
-      // Opcional: Crear notificación informativa
+      // NO mostrar notificación si es el paso 3 (se manejará en OnboardingCompleted)
+      // Solo mostrar para pasos 1 y 2
+      if (data.currentStep === 3) {
+        console.log('⏭️ Paso 3 detectado - esperando señal OnboardingCompleted');
+        return;
+      }
+      
+      // Crear notificación informativa para progreso normal (pasos 1 y 2)
       const notification: Notification = {
         id: crypto.randomUUID(),
         type: NotificationType.INFO,
@@ -92,11 +104,14 @@ export class NotificationService {
       };
       
       this.notifications.update(list => [...list, notification]);
+      
+      // Mostrar toast informativo
+      this.message.info(notification.message);
     });
 
     // Escuchar mensaje "OnboardingCompleted"
     this.hubConnection.on('OnboardingCompleted', (message: OnboardingCompletedMessage) => {
-      console.log('🎉 Onboarding completado (SignalR):', message);
+      console.log('🎉 Onboarding completado (SignalR OnboardingCompleted):', message);
       
       // Crear notificación
       const notification: Notification = {
@@ -111,32 +126,31 @@ export class NotificationService {
       // Agregar a la lista de notificaciones (inmutable)
       this.notifications.update(current => [...current, notification]);
 
-      // Mostrar alerta (temporal - se puede reemplazar con Toast library)
-      this.showAlert(notification);
+      // Mostrar toast de éxito con duración extendida (solo una vez)
+      this.message.success(`${notification.title} - ${notification.message}`, {
+        nzDuration: 5000 // 5 segundos
+      });
     });
 
     // Escuchar eventos de reconexión
     this.hubConnection.onreconnecting(() => {
       console.warn('⚠️ SignalR reconectando...');
       this.isConnected.set(false);
+      this.message.loading('Reconectando notificaciones...', { nzDuration: 0 });
     });
 
     this.hubConnection.onreconnected(() => {
       console.log('✅ SignalR reconectado');
       this.isConnected.set(true);
+      this.message.remove();
+      this.message.success('Notificaciones reconectadas');
     });
 
     this.hubConnection.onclose(() => {
       console.warn('🔌 SignalR desconectado');
       this.isConnected.set(false);
+      this.message.warning('Notificaciones desconectadas');
     });
-  }
-
-  /**
-   * Mostrar alerta (placeholder - usar Toast library en producción)
-   */
-  private showAlert(notification: Notification): void {
-    alert(`${notification.title}\n\n${notification.message}`);
   }
 
   /**

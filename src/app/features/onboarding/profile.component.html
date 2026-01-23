@@ -1,122 +1,72 @@
-<!-- Profile Component Template - Angular 21 Control Flow -->
-<div class="onboarding-container">
-  <div class="onboarding-card">
-    <!-- Header -->
-    <div class="step-header">
-      <div class="step-indicator">
-        <span class="step-badge">Paso {{ currentStep() }} de 3</span>
-      </div>
-      <h1>Perfil Profesional</h1>
-      <p>Cuéntanos sobre tu experiencia y habilidades</p>
-    </div>
+<!-- Perfil Profesional - Diseño adaptado (Tailwind-like) manteniendo la lógica y bindings -->
+<div class="page-wrap">
+  <div class="card">
+    <div class="card-inner">
+      <div class="step-badge-top">Paso {{ currentStep() }} de 3</div>
 
-    <!-- Form -->
-    <form [formGroup]="profileForm" class="onboarding-form">
-      <!-- Resumen Profesional -->
-      <div class="form-group">
-        <label for="summary">Resumen Profesional * (mínimo 20 caracteres)</label>
-        <textarea 
-          id="summary"
-          formControlName="summary"
-          rows="5"
-          placeholder="Describe tu experiencia, especialidades y objetivos profesionales..."
-          [class.error]="isFieldInvalid('summary')"
-        ></textarea>
-        <small class="char-count">
-          {{ profileForm.get('summary')?.value?.length || 0 }} / 20 caracteres mínimo
-        </small>
-        @if (isFieldInvalid('summary')) {
-          <span class="error-message">{{ getFieldError('summary') }}</span>
-        }
+      <div class="title-wrap">
+        <h1 class="title">Perfil Profesional</h1>
+        <p class="subtitle">Cuéntanos sobre tu experiencia y habilidades</p>
       </div>
 
-      <!-- Habilidades Section -->
-      <div class="skills-section">
-        <div class="section-header">
-          <h2>Habilidades Técnicas</h2>
-          <button type="button" class="btn btn-secondary" (click)="addSkill()">
-            + Agregar Habilidad
+      <form [formGroup]="profileForm" class="form-layout">
+        <!-- Summary -->
+        <div class="summary-block">
+          <label for="summary" class="label">Resumen Profesional * (mínimo 20 caracteres)</label>
+          <textarea id="summary" formControlName="summary" rows="4" class="textarea" placeholder="Escribe un breve resumen de tu trayectoria profesional..."></textarea>
+          <div class="summary-meta">
+            <span class="chars">{{ profileForm.get('summary')?.value?.length || 0 }} / 20</span>
+            @if (isFieldInvalid('summary')) { <span class="error-message">{{ getFieldError('summary') }}</span> }
+          </div>
+        </div>
+
+        <!-- Skills -->
+        <div class="skills-block">
+          <div class="skills-header">
+            <h2 class="skills-title">Habilidades Técnicas</h2>
+            <button type="button" class="btn-add" (click)="addSkill()"> <span class="plus">+</span> Agregar Habilidad</button>
+          </div>
+
+          <div formArrayName="skills" class="skills-list">
+            @for (skill of skills.controls; track $index) {
+              <div [formGroupName]="$index" class="skill-card">
+                <button type="button" class="skill-delete" (click)="removeSkill($index)" [disabled]="skills.length === 1">✕</button>
+                <h3 class="skill-heading">Habilidad {{ $index + 1 }}</h3>
+                <div class="skill-grid">
+                  <div>
+                    <label class="field-label">Nombre *</label>
+                    <input type="text" formControlName="name" class="field-input" placeholder="Ej: Angular" [class.error]="isSkillFieldInvalid($index, 'name')" />
+                    @if (isSkillFieldInvalid($index, 'name')) { <small class="error-message">{{ getSkillFieldError($index, 'name') }}</small> }
+                  </div>
+                  <div>
+                    <label class="field-label">Nivel *</label>
+                    <select formControlName="level" class="field-input" [class.error]="isSkillFieldInvalid($index, 'level')">
+                      @for (level of skillLevels; track level) { <option [value]="level">{{ level }}</option> }
+                    </select>
+                    @if (isSkillFieldInvalid($index, 'level')) { <small class="error-message">{{ getSkillFieldError($index, 'level') }}</small> }
+                  </div>
+                  <div>
+                    <label class="field-label">Años de Experiencia *</label>
+                    <input type="number" formControlName="yearsOfExperience" class="field-input" min="0" max="50" />
+                    @if (isSkillFieldInvalid($index, 'yearsOfExperience')) { <small class="error-message">{{ getSkillFieldError($index, 'yearsOfExperience') }}</small> }
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="actions">
+          <button type="button" class="btn-secondary" (click)="onPrevious()">
+            <span class="icon-left">←</span>
+            <span class="btn-label">Anterior</span>
+          </button>
+          <button type="button" class="btn-primary" (click)="onNext()" [disabled]="profileForm.invalid || (saving$ | async)">
+            @if (saving$ | async) { <span>Guardando...</span> } @else { <span class="btn-label">Siguiente <span class="icon-right">→</span></span> }
           </button>
         </div>
-
-        <!-- Skills FormArray (Control Flow @for) -->
-        <div formArrayName="skills" class="skills-list">
-          @for (skill of skills.controls; track $index) {
-            <div [formGroupName]="$index" class="skill-item">
-              <div class="skill-header">
-                <span class="skill-number">Habilidad {{ $index + 1 }}</span>
-                <button 
-                  type="button" 
-                  class="btn-remove" 
-                  (click)="removeSkill($index)"
-                  [disabled]="skills.length === 1"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div class="skill-fields">
-                <!-- Nombre de la Habilidad -->
-                <div class="form-group">
-                  <label>Nombre *</label>
-                  <input 
-                    type="text" 
-                    formControlName="name"
-                    placeholder="ej: Angular, TypeScript, SQL"
-                    [class.error]="isSkillFieldInvalid($index, 'name')"
-                  />
-                </div>
-
-                <!-- Nivel -->
-                <div class="form-group">
-                  <label>Nivel *</label>
-                  <select formControlName="level" [class.error]="isSkillFieldInvalid($index, 'level')">
-                    @for (level of skillLevels; track level) {
-                      <option [value]="level">{{ level }}</option>
-                    }
-                  </select>
-                </div>
-
-                <!-- Años de Experiencia -->
-                <div class="form-group">
-                  <label>Años de Experiencia *</label>
-                  <input 
-                    type="number" 
-                    formControlName="yearsOfExperience"
-                    min="0"
-                    max="50"
-                    [class.error]="isSkillFieldInvalid($index, 'yearsOfExperience')"
-                  />
-                </div>
-              </div>
-            </div>
-          }
-
-          <!-- No skills message (Control Flow @if) -->
-          @if (skills.length === 0) {
-            <p class="empty-message">No hay habilidades agregadas. Haz clic en "Agregar Habilidad".</p>
-          }
-        </div>
-      </div>
-
-      <!-- Form Actions -->
-      <div class="form-actions">
-        <button type="button" class="btn btn-outline" (click)="onPrevious()">
-          ← Anterior
-        </button>
-        <button 
-          type="button" 
-          class="btn btn-primary" 
-          (click)="onNext()"
-          [disabled]="(saving$ | async) || profileForm.invalid"
-        >
-          @if (saving$ | async) {
-            <span>Guardando...</span>
-          } @else {
-            <span>Siguiente →</span>
-          }
-        </button>
-      </div>
-    </form>
+      </form>
+    </div>
   </div>
 </div>
