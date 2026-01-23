@@ -46,3 +46,6 @@ Thumbs.db
 # Environments
 src/environments/environment.ts
 src/environments/environment.development.ts
+
+# Ignorar carpeta de entornos completa
+/src/environments
