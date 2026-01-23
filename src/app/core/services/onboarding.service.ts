@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { SaveOnboardingDto, ResumeOnboardingDto, OnboardingFormData } from '../models';
+import { SaveOnboardingDto, ResumeOnboardingDto, OnboardingFormData, OnboardingData } from '../models';
 
 /**
  * Onboarding Service
@@ -25,10 +25,10 @@ export class OnboardingService {
   saveProgress(currentStep: number, formData: OnboardingFormData): Observable<any> {
     // Mapear estructura del frontend al formato del backend
     const backendData = this.mapToBackendFormat(formData);
-    
+
     const dto: SaveOnboardingDto = {
       currentStep,
-      serializedData: JSON.stringify(backendData),
+      data: backendData,
       isCompleted: false
     };
     
@@ -39,40 +39,33 @@ export class OnboardingService {
   /**
    * Mapear OnboardingFormData (frontend) a OnboardingDataDto (backend)
    */
-  private mapToBackendFormat(formData: OnboardingFormData): any {
-    const mapped: any = {};
+  private mapToBackendFormat(formData: OnboardingFormData): OnboardingData {
+    const fullName = formData.personalInfo?.fullName || '';
+    const summary = formData.profile?.summary || '';
+    const email = formData.personalInfo?.email || '';
 
-    // Mapear personalInfo desde profile
-    if (formData.profile) {
-      mapped.personalInfo = {
-        fullName: formData.profile.title || '',
-        summary: formData.profile.summary || '',
-        email: formData.personalInfo?.email || '',
-        phone: formData.personalInfo?.phone || ''
-      };
+    const skills = (formData.profile?.skills || []).map((s) => s.name);
 
-      // Mapear skills
-      mapped.skills = (formData.profile.skills || []).map(skill => ({
-        skillName: skill.name,
-        level: skill.level
-      }));
-    }
+    const experiences = (formData.experience?.jobs || []).map((job) => ({
+      company: job.company,
+      role: job.position,
+      dateRange: {
+        start: job.startDate,
+        end: job.endDate ?? null
+      }
+    }));
 
-    // Mapear experiences desde experience.jobs
-    if (formData.experience?.jobs) {
-      mapped.experiences = formData.experience.jobs.map(job => ({
-        companyName: job.company,
-        role: job.position,
-        startDate: job.startDate,
-        endDate: job.endDate || null,
-        description: job.description
-      }));
-    }
+    // Educations no se captura en el wizard actual
+    const educations: OnboardingData['educations'] = [];
 
-    // Educations vacío por ahora (no está en el wizard)
-    mapped.educations = [];
-
-    return mapped;
+    return {
+      fullName,
+      email,
+      summary,
+      skills,
+      experiences,
+      educations
+    };
   }
 
   /**

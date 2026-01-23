@@ -10,10 +10,36 @@ export interface OnboardingProcess {
   id: string; // GUID
   userId: string;
   currentStep: number;
-  serializedData: string; // JSON string del formulario
+  data: OnboardingData; // Objeto tipado del formulario
   isCompleted: boolean;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface OnboardingData {
+  fullName: string;
+  email: string;
+  summary: string;
+  skills: string[];
+  experiences: WorkEntry[];
+  educations: EducationEntry[];
+}
+
+export interface WorkEntry {
+  company: string;
+  role: string;
+  dateRange: DateRange;
+}
+
+export interface EducationEntry {
+  institution: string;
+  degree: string;
+  dateRange: DateRange;
+}
+
+export interface DateRange {
+  start: string; // ISO 8601
+  end?: string | null; // null si sigue activo
 }
 
 /**
@@ -37,15 +63,12 @@ export interface OnboardingFormData {
 export interface PersonalInfo {
   fullName: string;
   email: string;
-  phone?: string;
-  location?: string;
 }
 
 /**
  * Datos del perfil profesional (Paso 2)
  */
 export interface ProfileData {
-  title: string;
   summary: string;
   skills: Skill[];
 }
@@ -68,25 +91,23 @@ export interface ExperienceData {
 
 /**
  * Empleo individual (FormArray en Paso 3)
+ * Maps to WorkEntry in backend
  */
 export interface Job {
   company: string;
-  position: string;
+  position: string; // maps to 'role' in backend
   startDate: string; // ISO 8601 format
   endDate?: string; // null si es trabajo actual
   isCurrent: boolean;
-  description: string;
-  achievements?: string[];
 }
 
 /**
  * DTO para guardar el progreso del formulario
  * Enviar a POST /api/onboarding/save
- * IMPORTANTE: serializedData debe ser JSON stringificado
  */
 export interface SaveOnboardingDto {
   currentStep: number;
-  serializedData: string; // JSON stringificado del formData
+  data: OnboardingData; // objeto tipado
   isCompleted: boolean;
 }
 
@@ -97,7 +118,7 @@ export interface SaveOnboardingDto {
  */
 export interface OnboardingStatusDto {
   currentStep: number;
-  serializedData: string; // JSON stringificado
+  data: OnboardingData;
   isCompleted: boolean;
   updatedAt: string;
 }

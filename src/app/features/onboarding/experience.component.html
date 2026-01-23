@@ -102,23 +102,6 @@
                     <span>Trabajo actual</span>
                   </label>
                 </div>
-
-                <!-- Descripción -->
-                <div class="form-group">
-                  <label>Descripción del Puesto * (mínimo 20 caracteres)</label>
-                  <textarea 
-                    formControlName="description"
-                    rows="4"
-                    placeholder="Describe tus responsabilidades, logros y tecnologías utilizadas..."
-                    [class.error]="isJobFieldInvalid($index, 'description')"
-                  ></textarea>
-                  <small class="char-count">
-                    {{ jobs.at($index).get('description')?.value?.length || 0 }} / 20 caracteres mínimo
-                  </small>
-                  @if (isJobFieldInvalid($index, 'description')) {
-                    <span class="error-message">{{ getJobFieldError($index, 'description') }}</span>
-                  }
-                </div>
               </div>
             </div>
           }

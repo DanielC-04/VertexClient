@@ -12,20 +12,7 @@
 
     <!-- Form -->
     <form [formGroup]="profileForm" class="onboarding-form">
-      <!-- Título Profesional -->
-      <div class="form-group">
-        <label for="title">Título Profesional *</label>
-        <input 
-          id="title"
-          type="text" 
-          formControlName="title"
-          placeholder="ej: Desarrollador Full Stack Senior"
-          [class.error]="isFieldInvalid('title')"
-        />
-        @if (isFieldInvalid('title')) {
-          <span class="error-message">{{ getFieldError('title') }}</span>
-        }
-      </div>
+      
 
       <!-- Resumen Profesional -->
       <div class="form-group">

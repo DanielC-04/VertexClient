@@ -49,13 +49,15 @@ export class ProfileComponent implements OnInit {
 
   constructor() {
     this.profileForm = this.fb.group({
-      title: ['', [Validators.required, Validators.minLength(3)]],
       summary: ['', [Validators.required, Validators.minLength(50)]],
       skills: this.fb.array([], Validators.required)
     });
   }
 
   ngOnInit(): void {
+    // Establecer checkpoint en paso 2 (para resiliencia F5)
+    this.store.dispatch(OnboardingActions.setCurrentStep({ step: 2 }));
+
     // Cargar datos previos desde NgRx Store
     this.formData$.subscribe(formData => {
       if (formData.profile) {
@@ -108,7 +110,6 @@ export class ProfileComponent implements OnInit {
    */
   private loadProfileData(profile: ProfileData): void {
     this.profileForm.patchValue({
-      title: profile.title,
       summary: profile.summary
     });
 
@@ -131,9 +132,9 @@ export class ProfileComponent implements OnInit {
         formData: { profile: profileData } 
       }));
 
-      // Guardar progreso en backend
+      // Guardar progreso en backend y avanzar el checkpoint al paso 3
       this.store.dispatch(OnboardingActions.saveProgress({
-        currentStep: 2,
+        currentStep: 3,
         formData: { profile: profileData }
       }));
 

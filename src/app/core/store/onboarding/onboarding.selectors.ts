@@ -71,7 +71,7 @@ export const selectIsStep2Valid = createSelector(
   selectProfileData,
   (profile) => {
     if (!profile) return false;
-    return !!(profile.title && profile.summary && profile.skills.length > 0);
+    return !!(profile.summary && profile.skills.length > 0);
   }
 );
 

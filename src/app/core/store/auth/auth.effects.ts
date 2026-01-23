@@ -1,10 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
+import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import { map, catchError, exhaustMap, tap } from 'rxjs/operators';
 import { AuthService } from '../../services';
 import * as AuthActions from './auth.actions';
+import * as OnboardingActions from '../onboarding/onboarding.actions';
 
 /**
  * Auth Effects - NgRx Store
@@ -15,6 +17,7 @@ export class AuthEffects {
   private actions$ = inject(Actions);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private store = inject(Store);
 
   /**
    * Effect: Login
@@ -51,7 +54,10 @@ export class AuthEffects {
           
           console.log('✅ Login exitoso. Token guardado:', token.substring(0, 20) + '...');
           console.log('✅ Usuario:', user);
-          this.router.navigate(['/onboarding/step2']);
+          
+          // Disparar recuperación de progreso de onboarding
+          this.store.dispatch(OnboardingActions.initOnboarding());
+          // Navegación será manejada por initSuccess$ según currentStep
         })
       ),
     { dispatch: false }

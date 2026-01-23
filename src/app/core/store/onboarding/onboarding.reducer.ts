@@ -4,7 +4,7 @@ import * as OnboardingActions from './onboarding.actions';
 
 /**
  * Onboarding State - NgRx Store
- * Gestiona CurrentStep y SerializedData (FormData)
+ * Gestiona CurrentStep y Data tipado (FormData)
  * Según especificación de BD: Tabla OnboardingProcesses
  */
 export interface OnboardingState {

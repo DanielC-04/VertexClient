@@ -32,26 +32,30 @@ export class OnboardingEffects implements OnInitEffects {
       ofType(OnboardingActions.initOnboarding),
       withLatestFrom(this.store.select(AuthSelectors.selectIsAuthenticated)),
       exhaustMap(([_, isAuthenticated]) => {
-        // Solo intentar resumir si el usuario está autenticado
+        // Si no está autenticado, simplemente no hacer nada (sin error)
         if (!isAuthenticated) {
-          return of(OnboardingActions.initOnboardingFailure({ 
-            error: 'Usuario no autenticado' 
-          }));
+          console.log('⏸️ Onboarding init: esperando autenticación');
+          // Retornar acción vacía sin marcar como error
+          return of({ type: '[Onboarding] Init Skipped - Not Authenticated' });
         }
 
         return this.onboardingService.resumeProgress().pipe(
           map((response) => {
-            // Deserializar serializedData de string JSON a objeto
-            const formData = response.data.serializedData ? 
-              JSON.parse(response.data.serializedData) : {};
-            
+            console.log('📥 Response del backend:', response);
+            const dataFromApi = response.data?.data;
+            console.log('📦 Data del API (objeto tipado):', dataFromApi);
+
+            const formData = dataFromApi
+              ? this.mapFromBackend(dataFromApi)
+              : {};
+
             const data = {
               currentStep: response.data.currentStep,
               formData,
               isCompleted: response.data.isCompleted
             };
-            
-            console.log('🔄 Progreso recuperado:', data);
+
+            console.log('🔄 Datos mapeados para el store:', data);
             return OnboardingActions.initOnboardingSuccess({ data });
           }),
           catchError((error) => {
@@ -67,7 +71,7 @@ export class OnboardingEffects implements OnInitEffects {
 
   /**
    * Effect: Init Success - Navegar al Step Guardado
-   * Implementa navegación automática al CurrentStep
+   * Evita loops comprobando la URL actual
    */
   initSuccess$ = createEffect(
     () =>
@@ -75,11 +79,12 @@ export class OnboardingEffects implements OnInitEffects {
         ofType(OnboardingActions.initOnboardingSuccess),
         tap(({ data }) => {
           const step = data.currentStep;
-          console.log(`✅ Navegando automáticamente al Paso ${step}`);
-          
-          // Solo navegar si no está completo
-          if (!data.isCompleted && step >= 2 && step <= 3) {
-            this.router.navigate([`/onboarding/step${step}`]);
+          if (!data.isCompleted && step >= 1 && step <= 3) {
+            const target = step === 1 ? '/onboarding/step1' : `/onboarding/step${step}`;
+            if (this.router.url !== target) {
+              console.log(`➡️ Navegando al paso ${step}`);
+              this.router.navigate([target]);
+            }
           }
         })
       ),
@@ -169,5 +174,39 @@ export class OnboardingEffects implements OnInitEffects {
    */
   ngrxOnInitEffects(): Action {
     return OnboardingActions.initOnboarding();
+  }
+
+  /**
+   * Mapea OnboardingData (backend) a OnboardingFormData (frontend store)
+   */
+  private mapFromBackend(data: any) {
+    const formData: any = {};
+
+    formData.personalInfo = {
+      fullName: data.fullName || '',
+      email: data.email || ''
+    };
+
+    formData.profile = {
+      summary: data.summary || '',
+      skills: (data.skills || []).map((name: string) => ({
+        name,
+        level: 'Intermedio',
+        yearsOfExperience: 0
+      }))
+    };
+
+    const toDateOnly = (d?: string | null) => (d ? d.substring(0, 10) : undefined);
+    formData.experience = {
+      jobs: (data.experiences || []).map((exp: any) => ({
+        company: exp.company,
+        position: exp.role,
+        startDate: toDateOnly(exp.dateRange?.start),
+        endDate: toDateOnly(exp.dateRange?.end),
+        isCurrent: !exp.dateRange?.end
+      }))
+    };
+
+    return formData;
   }
 }

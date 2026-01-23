@@ -52,6 +52,9 @@ export class ExperienceComponent implements OnInit {
     // Conectar SignalR para recibir notificación al completar
     this.notificationService.startConnection();
 
+    // Guardar que estamos en el paso 3 (para resiliencia F5)
+    this.store.dispatch(OnboardingActions.setCurrentStep({ step: 3 }));
+
     // Cargar datos previos desde NgRx Store
     this.formData$.subscribe(formData => {
       if (formData.experience && formData.experience.jobs.length > 0) {
@@ -79,9 +82,7 @@ export class ExperienceComponent implements OnInit {
       position: [job?.position || '', [Validators.required, Validators.minLength(2)]],
       startDate: [job?.startDate || '', Validators.required],
       endDate: [{ value: job?.endDate || '', disabled: job?.isCurrent || false }],
-      isCurrent: [job?.isCurrent || false],
-      description: [job?.description || '', [Validators.required, Validators.minLength(20)]],
-      achievements: this.fb.array(job?.achievements?.map(a => this.fb.control(a)) || [])
+      isCurrent: [job?.isCurrent || false]
     });
   }
 
