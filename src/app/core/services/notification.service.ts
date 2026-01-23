@@ -67,6 +67,8 @@ export class NotificationService {
       await this.hubConnection.start();
       this.isConnected.set(true);
       console.log('✅ SignalR conectado exitosamente');
+      console.log('📡 Estado de conexión:', this.hubConnection.state);
+      console.log('🎧 Listeners registrados: OnboardingProgress, OnboardingCompleted');
     } catch (error) {
       console.error('❌ Error conectando a SignalR:', error);
       this.isConnected.set(false);
@@ -79,17 +81,35 @@ export class NotificationService {
   private registerEventHandlers(): void {
     if (!this.hubConnection) return;
 
+    console.log('🔧 Registrando event handlers de SignalR...');
+
     // Escuchar mensaje "OnboardingProgress" (actualiza progreso en tiempo real)
     this.hubConnection.on('OnboardingProgress', (data: any) => {
-      console.log('📊 Progreso de onboarding recibido:', data);
+      console.log('📊 ===== SEÑAL OnboardingProgress RECIBIDA =====');
+      console.log('   - Data completo:', JSON.stringify(data, null, 2));
       console.log('   - currentStep:', data.currentStep);
       console.log('   - isCompleted:', data.isCompleted);
       console.log('   - message:', data.message);
       
-      // NO mostrar notificación si es el paso 3 (se manejará en OnboardingCompleted)
-      // Solo mostrar para pasos 1 y 2
+      // Si es el paso 3, mostrar felicitaciones (el backend no envía OnboardingCompleted)
       if (data.currentStep === 3) {
-        console.log('⏭️ Paso 3 detectado - esperando señal OnboardingCompleted');
+        console.log('🎉 Paso 3 completado - mostrando felicitaciones');
+        const completedNotification: Notification = {
+          id: crypto.randomUUID(),
+          type: NotificationType.SUCCESS,
+          title: '¡Felicitaciones!',
+          message: '¡Has completado el proceso de onboarding exitosamente!',
+          timestamp: new Date(),
+          userId: data.userId || ''
+        };
+        
+        console.log('💬 Mostrando notificación de felicitaciones:', completedNotification);
+        this.notifications.update(list => [...list, completedNotification]);
+        
+        this.message.success(`${completedNotification.title} - ${completedNotification.message}`, {
+          nzDuration: 5000
+        });
+        console.log('✅ Toast de felicitaciones mostrado');
         return;
       }
       
@@ -103,15 +123,18 @@ export class NotificationService {
         userId: ''
       };
       
+      console.log('💬 Mostrando notificación:', notification);
       this.notifications.update(list => [...list, notification]);
       
       // Mostrar toast informativo
       this.message.info(notification.message);
+      console.log('✅ Toast informativo mostrado');
     });
 
     // Escuchar mensaje "OnboardingCompleted"
     this.hubConnection.on('OnboardingCompleted', (message: OnboardingCompletedMessage) => {
-      console.log('🎉 Onboarding completado (SignalR OnboardingCompleted):', message);
+      console.log('🎉 ===== SEÑAL OnboardingCompleted RECIBIDA =====');
+      console.log('   - Message completo:', JSON.stringify(message, null, 2));
       
       // Crear notificación
       const notification: Notification = {
@@ -123,6 +146,7 @@ export class NotificationService {
         userId: message.userId
       };
 
+      console.log('💬 Mostrando notificación de felicitaciones:', notification);
       // Agregar a la lista de notificaciones (inmutable)
       this.notifications.update(current => [...current, notification]);
 
@@ -130,6 +154,7 @@ export class NotificationService {
       this.message.success(`${notification.title} - ${notification.message}`, {
         nzDuration: 5000 // 5 segundos
       });
+      console.log('✅ Toast de felicitaciones mostrado');
     });
 
     // Escuchar eventos de reconexión

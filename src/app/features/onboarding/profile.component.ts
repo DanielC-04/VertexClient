@@ -14,8 +14,7 @@ import {
   safeTextValidator, 
   maxLengthWithMessage,
   minLengthWithMessage,
-  noWhitespaceValidator,
-  numberRangeValidator
+  noWhitespaceValidator
 } from '../../core/validators';
 import { getSkillFieldError, ValidationMessages } from '../../core/validators';
 
@@ -118,11 +117,7 @@ export class ProfileComponent implements OnInit {
         noEmojiValidator(),
         safeTextValidator()
       ]],
-      level: [skill?.level || 'Básico', Validators.required],
-      yearsOfExperience: [skill?.yearsOfExperience || 0, [
-        Validators.required,
-        numberRangeValidator(0, 50)
-      ]]
+      level: [skill?.level || 'Básico', Validators.required]
     });
   }
 
@@ -276,7 +271,7 @@ export class ProfileComponent implements OnInit {
 
   getSkillFieldError(index: number, fieldName: string): string {
     const field = this.skills.at(index).get(fieldName);
-    return getSkillFieldError(field, fieldName as 'name' | 'level' | 'yearsOfExperience');
+    return getSkillFieldError(field, fieldName as 'name' | 'level');
   }
 
   /**
@@ -321,12 +316,6 @@ export class ProfileComponent implements OnInit {
       const levelControl = skillGroup.get('level');
       if (levelControl?.invalid && levelControl?.touched) {
         this.message.warning(`Habilidad ${i + 1}: ${getSkillFieldError(levelControl, 'level')}`);
-        return;
-      }
-
-      const yearsControl = skillGroup.get('yearsOfExperience');
-      if (yearsControl?.invalid && yearsControl?.touched) {
-        this.message.warning(`Habilidad ${i + 1}: ${getSkillFieldError(yearsControl, 'yearsOfExperience')}`);
         return;
       }
     }

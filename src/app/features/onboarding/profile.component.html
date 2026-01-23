@@ -45,11 +45,6 @@
                     </select>
                     @if (isSkillFieldInvalid($index, 'level')) { <small class="error-message">{{ getSkillFieldError($index, 'level') }}</small> }
                   </div>
-                  <div>
-                    <label class="field-label">Años de Experiencia *</label>
-                    <input type="number" formControlName="yearsOfExperience" class="field-input" min="0" max="50" />
-                    @if (isSkillFieldInvalid($index, 'yearsOfExperience')) { <small class="error-message">{{ getSkillFieldError($index, 'yearsOfExperience') }}</small> }
-                  </div>
                 </div>
               </div>
             }
