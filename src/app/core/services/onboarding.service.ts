@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { tap, catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
-import { SaveOnboardingDto, ResumeOnboardingDto, OnboardingFormData } from '../models';
+import { SaveOnboardingDto, ResumeOnboardingDto, OnboardingFormData, OnboardingData } from '../models';
 
 /**
  * Onboarding Service
@@ -20,25 +21,66 @@ export class OnboardingService {
    * Guardar progreso del formulario
    * POST /api/onboarding/save
    * Según Lógica de Sincronización del PDF
-   * IMPORTANTE: El backend .NET espera serializedData como STRING JSON
+   * IMPORTANTE: El backend .NET espera Data como objeto OnboardingData
    */
-  saveProgress(currentStep: number, formData: OnboardingFormData): Observable<any> {
+  saveProgress(currentStep: number, formData: OnboardingFormData, isCompleted: boolean = false): Observable<any> {
     console.log('💾 Preparando para guardar - FormData recibido:', formData);
+    console.log('🔍 Estructura del formData:', {
+      hasPersonalInfo: !!formData.personalInfo,
+      hasProfile: !!formData.profile,
+      hasExperience: !!formData.experience,
+      personalInfo: formData.personalInfo,
+      profile: formData.profile,
+      experience: formData.experience
+    });
     
-    // El backend espera que le enviemos los datos en un formato específico
-    // Necesitamos serializar todo el formData a JSON string
-    const serializedData = JSON.stringify(formData);
+    // Validar que tengamos al menos personalInfo
+    if (!formData.personalInfo) {
+      console.warn('⚠️ personalInfo faltante');
+    }
     
-    console.log('📦 SerializedData (string JSON):', serializedData);
+    // Mapear OnboardingFormData (frontend) a OnboardingData (backend)
+    const backendData: OnboardingData = {
+      fullName: formData.personalInfo?.fullName || '',
+      email: formData.personalInfo?.email || '',
+      summary: formData.profile?.summary || '',
+      skills: formData.profile?.skills?.map(s => s.name) || [],
+      experiences: formData.experience?.jobs?.map(job => ({
+        company: job.company,
+        role: job.position,
+        dateRange: {
+          start: job.startDate,
+          end: job.endDate || null
+        }
+      })) || [],
+      educations: []
+    };
+    
+    console.log('📦 Datos transformados al formato del backend:', backendData);
 
     const dto: SaveOnboardingDto = {
       currentStep,
-      serializedData, // <-- Aquí enviamos el STRING JSON
-      isCompleted: false
+      data: backendData, // <-- Aquí enviamos el objeto tipado
+      isCompleted // <-- Ahora es dinámico
     };
     
     console.log('📤 DTO completo a enviar al backend:', dto);
-    return this.http.post<any>(`${this.API_URL}/save`, dto);
+    console.log('🔍 DTO como JSON:', JSON.stringify(dto, null, 2));
+    
+    return this.http.post<any>(`${this.API_URL}/save`, dto).pipe(
+      tap(response => console.log('✅ Respuesta del backend:', response)),
+      catchError(error => {
+        console.error('❌ Error detallado al guardar:', {
+          status: error.status,
+          statusText: error.statusText,
+          message: error.error?.message || error.message,
+          errors: error.error?.errors,
+          errorDetail: error.error,
+          fullError: error
+        });
+        throw error;
+      })
+    );
   }
 
   /**

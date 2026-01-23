@@ -1,0 +1,167 @@
+<!-- Dashboard Component Template - Angular 21 Control Flow -->
+<div class="dashboard-container">
+  <!-- Header -->
+  <header class="dashboard-header">
+    <div class="header-content">
+      <h1>Smart-Resume Tracker</h1>
+      <div class="header-actions">
+        <button class="btn-icon" title="Perfil">Perfil</button>
+        <button class="btn-icon" title="Notificaciones">
+          Notificaciones
+          @if (notificationService.notifications().length > 0) {
+            <span class="badge">{{ notificationService.notifications().length }}</span>
+          }
+        </button>
+        <div class="user-avatar">
+          {{ getInitials(user?.fullName) }}
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Progress Steps -->
+  <div class="progress-steps">
+    <div class="step completed">
+      <div class="step-circle">✓</div>
+      <span>Cuenta</span>
+    </div>
+    <div class="step completed">
+      <div class="step-circle">✓</div>
+      <span>Experiencia</span>
+    </div>
+    <div class="step completed">
+      <div class="step-circle">✓</div>
+      <span>Revisar</span>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="dashboard-content">
+    <h2 class="section-title">Revisa tu Perfil</h2>
+
+    <div class="content-grid">
+      <!-- Columna Izquierda: Currículum Vitae -->
+      <div class="cv-section">
+        <div class="card">
+          <div class="card-header">
+            <h3>Currículum Vitae</h3>
+          </div>
+
+          <!-- Información Personal -->
+          <div class="info-section">
+            <h4>Información Personal</h4>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="label">Nombre Completo:</span>
+                <span class="value">{{ formData.personalInfo?.fullName || user?.fullName || 'No especificado' }}</span>
+              </div>
+              <div class="info-item">
+                <span class="label">Email:</span>
+                <span class="value">{{ formData.personalInfo?.email || user?.email || 'No especificado' }}</span>
+              </div>
+              @if (formData.profile?.summary) {
+                <div class="info-item full-width">
+                  <span class="label">Título Profesional:</span>
+                  <span class="value">{{ formData.profile?.summary }}</span>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Experiencia Laboral -->
+          <div class="info-section">
+            <h4>Experiencia Laboral</h4>
+            @if (formData.experience?.jobs && (formData.experience?.jobs ?? []).length > 0) {
+              @for (job of (formData.experience?.jobs ?? []); track $index) {
+                <div class="experience-item">
+                  <div class="experience-header">
+                    <h5>{{ job.position }}</h5>
+                    @if (job.isCurrent) {
+                      <span class="badge-current">Actual</span>
+                    }
+                  </div>
+                  <p class="company">{{ job.company }}</p>
+                  <p class="dates">
+                    {{ job.startDate | date:'MMMM yyyy' }} - 
+                    {{ job.isCurrent ? 'Presente' : (job.endDate | date:'MMMM yyyy') }}
+                  </p>
+                </div>
+              }
+            } @else {
+              <p class="empty-message">No hay experiencia laboral registrada</p>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna Derecha: Información Personal y Habilidades -->
+      <div class="info-section-right">
+        <!-- Información Personal (lado derecho) -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Información Personal</h3>
+            <button class="btn-edit" (click)="editProfile()">Editar</button>
+          </div>
+          <div class="info-grid">
+            <div class="info-item">
+              <span class="label">Nombre Completo:</span>
+              <span class="value">{{ formData.personalInfo?.fullName || user?.fullName }}</span>
+            </div>
+            <div class="info-item">
+              <span class="label">Email:</span>
+              <span class="value">{{ formData.personalInfo?.email || user?.email }}</span>
+            </div>
+            @if (formData.profile?.summary) {
+              <div class="info-item full-width">
+                <span class="label">Título Profesional:</span>
+                <span class="value">{{ formData.profile?.summary }}</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Experiencia Laboral (lado derecho) -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Experiencia Laboral</h3>
+            <button class="btn-edit" (click)="editExperience()">Editar</button>
+          </div>
+          @if (formData.experience?.jobs && (formData.experience?.jobs ?? []).length > 0) {
+            @for (job of (formData.experience?.jobs ?? []); track $index) {
+              <div class="experience-item-compact">
+                <h5>{{ job.position }}</h5>
+                <p class="company">{{ job.company }} | {{ job.startDate | date:'MMM yyyy' }} - {{ job.isCurrent ? 'Presente' : (job.endDate | date:'MMM yyyy') }}</p>
+                <button class="btn-link" (click)="editExperience()">Editar esta experiencia</button>
+              </div>
+            }
+          } @else {
+            <p class="empty-message">No hay experiencia registrada</p>
+          }
+        </div>
+
+        <!-- Habilidades -->
+        <div class="card">
+          <div class="card-header">
+            <h3>Habilidades</h3>
+            <button class="btn-edit" (click)="editProfile()">Editar</button>
+          </div>
+          @if (formData.profile?.skills && (formData.profile?.skills ?? []).length > 0) {
+            <div class="skills-grid">
+              @for (skill of (formData.profile?.skills ?? []); track $index) {
+                <div class="skill-tag">{{ skill.name }}</div>
+              }
+            </div>
+          } @else {
+            <p class="empty-message">No hay habilidades registradas</p>
+          }
+        </div>
+
+        <!-- Acciones finales -->
+        <div class="actions">
+          <button class="btn btn-primary" (click)="editProfile()">Editar Perfil</button>
+          <button class="btn btn-outline" (click)="logout()">Cerrar Sesión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

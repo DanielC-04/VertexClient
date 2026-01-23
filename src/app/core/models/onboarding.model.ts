@@ -104,11 +104,11 @@ export interface Job {
 /**
  * DTO para guardar el progreso del formulario
  * Enviar a POST /api/onboarding/save
- * IMPORTANTE: serializedData debe ser un STRING JSON
+ * IMPORTANTE: El backend espera Data como objeto, no como string serializado
  */
 export interface SaveOnboardingDto {
   currentStep: number;
-  serializedData: string; // STRING JSON - el backend lo espera así
+  data: OnboardingData; // Objeto tipado - el backend lo espera así
   isCompleted: boolean;
 }
 
@@ -119,8 +119,8 @@ export interface SaveOnboardingDto {
  */
 export interface OnboardingStatusDto {
   currentStep: number;
-  data?: OnboardingData; // Objeto ya parseado (opcional)
-  serializedData?: string; // JSON string (opcional, depende del backend)
+  data?: OnboardingData; // Objeto directo (EF Core lo serializa automáticamente)
+  serializedData?: string; // Fallback por compatibilidad
   isCompleted: boolean;
   updatedAt: string;
 }

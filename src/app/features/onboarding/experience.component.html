@@ -74,6 +74,7 @@
                     <input 
                       type="date" 
                       formControlName="startDate"
+                      [max]="maxDate"
                       [class.error]="isJobFieldInvalid($index, 'startDate')"
                     />
                     @if (isJobFieldInvalid($index, 'startDate')) {
@@ -86,8 +87,12 @@
                     <input 
                       type="date" 
                       formControlName="endDate"
+                      [max]="maxDate"
                       [class.error]="isJobFieldInvalid($index, 'endDate')"
                     />
+                    @if (isJobFieldInvalid($index, 'endDate')) {
+                      <span class="error-message">{{ getJobFieldError($index, 'endDate') }}</span>
+                    }
                   </div>
                 </div>
 

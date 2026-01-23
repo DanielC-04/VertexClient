@@ -47,6 +47,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/success/success.component').then(m => m.SuccessComponent)
   },
 
+  // Dashboard (revisar perfil después del onboarding)
+  {
+    path: 'dashboard',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent)
+  },
+
   // Wildcard - redirect to login
   {
     path: '**',

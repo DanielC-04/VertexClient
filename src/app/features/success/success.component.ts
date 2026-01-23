@@ -189,8 +189,7 @@ export class SuccessComponent implements OnInit {
   }
 
   goToDashboard(): void {
-    // TODO: Implementar dashboard
-    alert('Dashboard en construcción');
+    this.router.navigate(['/dashboard']);
   }
 
   logout(): void {

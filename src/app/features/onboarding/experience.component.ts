@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { combineLatest } from 'rxjs';
@@ -9,7 +9,23 @@ import * as OnboardingActions from '../../core/store/onboarding/onboarding.actio
 import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
 import * as AuthSelectors from '../../core/store/auth/auth.selectors';
 import { ExperienceData, Job } from '../../core/models';
-import { NotificationService } from '../../core/services/notification.service';
+
+/**
+ * Validador personalizado: fecha no puede ser futura
+ */
+function dateNotFutureValidator(control: AbstractControl): ValidationErrors | null {
+  if (!control.value) return null;
+  
+  const inputDate = new Date(control.value);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0); // Resetear horas para comparación de fecha solamente
+  
+  if (inputDate > today) {
+    return { futureDate: true };
+  }
+  
+  return null;
+}
 
 /**
  * Experience Component - Standalone (Angular 21)
@@ -32,10 +48,12 @@ export class ExperienceComponent implements OnInit {
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private router = inject(Router);
-  private notificationService = inject(NotificationService);
 
   // Signals
   currentStep = signal(3);
+  
+  // Fecha máxima (hoy) para los inputs de fecha
+  maxDate: string;
   
   // Form
   experienceForm: FormGroup;
@@ -46,21 +64,22 @@ export class ExperienceComponent implements OnInit {
   loading$ = this.store.select(OnboardingSelectors.selectOnboardingLoading);
 
   constructor() {
+    // Configurar fecha máxima (hoy) en formato YYYY-MM-DD
+    const today = new Date();
+    this.maxDate = today.toISOString().split('T')[0];
+    
     this.experienceForm = this.fb.group({
-      jobs: this.fb.array([], Validators.required)
+      jobs: this.fb.array([], [Validators.required, Validators.minLength(1)])
     });
   }
 
   ngOnInit(): void {
-    // Conectar SignalR para recibir notificación al completar
-    this.notificationService.startConnection();
-
     // Guardar que estamos en el paso 3 (para resiliencia F5)
     this.store.dispatch(OnboardingActions.setCurrentStep({ step: 3 }));
 
-    // Cargar datos previos desde NgRx Store
-    this.formData$.subscribe(formData => {
-      console.log('📋 ExperienceComponent - Datos recibidos del store:');
+    // Cargar datos previos desde NgRx Store - usar take(1) para evitar múltiples cargas
+    this.formData$.pipe(take(1)).subscribe(formData => {
+      console.log('📋 ExperienceComponent - Datos recibidos del store (una sola vez):');
       console.log('   - formData:', formData);
       console.log('   - formData.experience:', formData.experience);
       console.log('   - jobs actuales en formulario:', this.jobs.length);
@@ -91,8 +110,8 @@ export class ExperienceComponent implements OnInit {
     return this.fb.group({
       company: [job?.company || '', [Validators.required, Validators.minLength(2)]],
       position: [job?.position || '', [Validators.required, Validators.minLength(2)]],
-      startDate: [job?.startDate || '', Validators.required],
-      endDate: [{ value: job?.endDate || '', disabled: job?.isCurrent || false }],
+      startDate: [job?.startDate || '', [Validators.required, dateNotFutureValidator]],
+      endDate: [{ value: job?.endDate || '', disabled: job?.isCurrent || false }, [dateNotFutureValidator]],
       isCurrent: [job?.isCurrent || false]
     });
   }
@@ -155,8 +174,12 @@ export class ExperienceComponent implements OnInit {
       });
     }
     
+    // CRÍTICO: Forzar revalidación del formulario después de cargar datos
+    this.experienceForm.updateValueAndValidity();
+    
     console.log('✅ Formulario cargado:');
     console.log('   - Total jobs:', this.jobs.length);
+    console.log('   - Formulario válido:', this.experienceForm.valid);
     console.log('   - Valor del formulario:', this.experienceForm.value);
   }
 
@@ -193,16 +216,23 @@ export class ExperienceComponent implements OnInit {
           formData: completeFormData
         }));
 
-        // Guardar progreso del paso 3 (el effect de complete esperará 800ms)
+        // Guardar progreso del paso 3 marcándolo como completado
+        // Esto hace que el backend guarde con isCompleted=true
         this.store.dispatch(OnboardingActions.saveProgress({
           currentStep: 3,
-          formData: completeFormData
+          formData: completeFormData,
+          isCompleted: true // <-- Marcar como completado
         }));
 
-        // Completar onboarding
-        this.store.dispatch(OnboardingActions.completeOnboarding());
-
-        console.log('🎉 Completando onboarding...');
+        // NOTA: Ya no llamamos a completeOnboarding() separadamente
+        // El backend maneja la notificación cuando recibe isCompleted=true
+        
+        console.log('🎉 Completando onboarding con isCompleted=true...');
+        
+        // Esperar un momento y luego navegar al dashboard
+        setTimeout(() => {
+          this.router.navigate(['/dashboard']);
+        }, 1500);
       });
     } else {
       this.experienceForm.markAllAsTouched();
@@ -235,6 +265,7 @@ export class ExperienceComponent implements OnInit {
       const minLength = field.errors['minlength'].requiredLength;
       return `Mínimo ${minLength} caracteres`;
     }
+    if (field.errors['futureDate']) return 'La fecha no puede ser futura';
     return '';
   }
 }

@@ -22,7 +22,7 @@ export const initOnboardingFailure = createAction(
 // Save Progress
 export const saveProgress = createAction(
   '[Onboarding] Save Progress',
-  props<{ currentStep: number; formData: OnboardingFormData }>()
+  props<{ currentStep: number; formData: OnboardingFormData; isCompleted?: boolean }>()
 );
 
 export const saveProgressSuccess = createAction(

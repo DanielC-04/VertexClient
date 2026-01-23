@@ -14,7 +14,7 @@
     <form [formGroup]="profileForm" class="onboarding-form">
       <!-- Resumen Profesional -->
       <div class="form-group">
-        <label for="summary">Resumen Profesional * (mínimo 50 caracteres)</label>
+        <label for="summary">Resumen Profesional * (mínimo 20 caracteres)</label>
         <textarea 
           id="summary"
           formControlName="summary"
@@ -23,7 +23,7 @@
           [class.error]="isFieldInvalid('summary')"
         ></textarea>
         <small class="char-count">
-          {{ profileForm.get('summary')?.value?.length || 0 }} / 50 caracteres mínimo
+          {{ profileForm.get('summary')?.value?.length || 0 }} / 20 caracteres mínimo
         </small>
         @if (isFieldInvalid('summary')) {
           <span class="error-message">{{ getFieldError('summary') }}</span>

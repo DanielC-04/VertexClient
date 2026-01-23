@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { Actions, createEffect, ofType, OnInitEffects } from '@ngrx/effects';
 import { Action, Store } from '@ngrx/store';
 import { of } from 'rxjs';
-import { map, catchError, exhaustMap, tap, withLatestFrom, debounceTime } from 'rxjs/operators';
+import { map, catchError, exhaustMap, tap, withLatestFrom, debounceTime, switchMap } from 'rxjs/operators';
 import { OnboardingService } from '../../services';
 import { OnboardingFormData, OnboardingData } from '../../models';
 import * as OnboardingActions from './onboarding.actions';
@@ -44,29 +44,31 @@ export class OnboardingEffects implements OnInitEffects {
           map((response) => {
             console.log('📥 Response COMPLETO del backend:', response);
             console.log('📦 response.data:', response.data);
+            
+            // Si el backend retorna success: false, tratar como si no hay datos
+            if (!response.success || !response.data) {
+              console.warn('⚠️ Backend indica que no hay progreso previo');
+              throw new Error('No hay progreso previo');
+            }
+            
             console.log('📦 Claves de response.data:', Object.keys(response.data));
             
-            // El backend devuelve serializedData como STRING JSON
+            // El backend devuelve Data como objeto (no como string serializado)
             let formData: OnboardingFormData = {};
             
-            if (response.data.serializedData) {
+            // IMPORTANTE: El backend usa "Data" (objeto), no "serializedData" (string)
+            if (response.data.data) {
+              console.log('✅ Mapeando desde response.data.data (objeto):', response.data.data);
+              formData = this.mapFromBackendFormat(response.data.data);
+            } else if (response.data.serializedData) {
+              // Fallback: por si acaso el backend cambia a serializedData
               try {
-                // Parsear el string JSON
                 const parsedData = JSON.parse(response.data.serializedData);
                 console.log('✅ SerializedData parseado:', parsedData);
-                
-                // ¡IMPORTANTE! El serializedData YA está en formato OnboardingFormData
-                // No necesitamos mapear, solo asignar directamente
                 formData = parsedData;
-                
-                console.log('✅ FormData para el store (sin transformación):', formData);
               } catch (error) {
                 console.error('❌ Error parseando serializedData:', error);
               }
-            } else if (response.data.data) {
-              // Fallback: si viene en data directamente (formato legacy)
-              console.log('⚠️ Data viene en formato legacy, mapeando...');
-              formData = this.mapFromBackendFormat(response.data.data);
             }
 
             const data = {
@@ -83,9 +85,17 @@ export class OnboardingEffects implements OnInitEffects {
             return OnboardingActions.initOnboardingSuccess({ data });
           }),
           catchError((error) => {
-            console.warn('⚠️ No hay progreso previo o error:', error);
+            // Manejar errores del backend gracefully
+            if (error.status === 500) {
+              console.warn('⚠️ Error 500 del backend (probablemente problema de BD):', error.error);
+              console.log('📝 Continuando con formulario vacío...');
+            } else {
+              console.warn('⚠️ No hay progreso previo o error:', error);
+            }
+            
+            // Siempre permitir continuar, aunque haya error
             return of(OnboardingActions.initOnboardingFailure({ 
-              error: error.message || 'No hay progreso previo' 
+              error: error.error?.message || error.message || 'No hay progreso previo' 
             }));
           })
         );
@@ -102,11 +112,11 @@ export class OnboardingEffects implements OnInitEffects {
       this.actions$.pipe(
         ofType(OnboardingActions.initOnboardingSuccess),
         tap(({ data }) => {
-          // Si el onboarding ya está completado, ir a /success
+          // Si el onboarding ya está completado, ir a /dashboard
           if (data.isCompleted) {
-            console.log('✅ Onboarding completado previamente. Navegando a success...');
-            if (this.router.url !== '/success') {
-              this.router.navigate(['/success']);
+            console.log('✅ Onboarding completado previamente. Navegando al dashboard...');
+            if (this.router.url !== '/dashboard' && this.router.url !== '/success') {
+              this.router.navigate(['/dashboard']);
             }
             return;
           }
@@ -151,13 +161,14 @@ export class OnboardingEffects implements OnInitEffects {
    * POST /api/onboarding/save
    * Guarda el progreso en el backend
    * IMPORTANTE: Combina formData del store con el nuevo para enviar datos completos
+   * Usa switchMap para cancelar requests anteriores si llega uno nuevo
    */
   saveProgress$ = createEffect(() =>
     this.actions$.pipe(
       ofType(OnboardingActions.saveProgress),
-      debounceTime(500), // Evitar múltiples saves simultáneos
+      debounceTime(700), // Aumentado para evitar múltiples saves
       withLatestFrom(this.store.select(OnboardingSelectors.selectFormData)),
-      exhaustMap(([{ currentStep, formData }, storeFormData]) => {
+      switchMap(([{ currentStep, formData, isCompleted }, storeFormData]) => {
         // Combinar datos del store con los nuevos datos parciales
         const completeFormData = {
           ...storeFormData,
@@ -169,16 +180,40 @@ export class OnboardingEffects implements OnInitEffects {
         console.log('   - Store FormData:', storeFormData);
         console.log('   - Nuevo FormData:', formData);
         console.log('   - FormData COMPLETO a guardar:', completeFormData);
+        console.log('   - isCompleted:', isCompleted);
         
-        return this.onboardingService.saveProgress(currentStep, completeFormData).pipe(
+        return this.onboardingService.saveProgress(currentStep, completeFormData, isCompleted || false).pipe(
           map(() => {
             console.log('✅ Progreso guardado exitosamente en el backend');
+            
+            // Si se marcó como completado, disparar la acción de éxito
+            if (isCompleted) {
+              console.log('🎉 Onboarding marcado como completado');
+              // Despachar la acción de completeSuccess para actualizar el estado
+              setTimeout(() => {
+                this.store.dispatch(OnboardingActions.completeOnboardingSuccess());
+              }, 500);
+            }
+            
             return OnboardingActions.saveProgressSuccess();
           }),
           catchError((error) => {
             console.error('❌ Error guardando progreso:', error);
+            console.error('📋 Detalles del error:', {
+              status: error.status,
+              message: error.error?.message,
+              errors: error.error?.errors,
+              statusCode: error.error?.statusCode
+            });
+            
+            // Si es error 500 del backend, informar al usuario pero no bloquear
+            if (error.status === 500) {
+              console.warn('⚠️ Error 500: El backend tiene un problema (probablemente BD)');
+              console.log('💡 Sugerencia: Verificar que la tabla OnboardingProcesses tenga la columna correcta');
+            }
+            
             return of(OnboardingActions.saveProgressFailure({ 
-              error: error.message || 'Error al guardar' 
+              error: error.error?.message || error.message || 'Error al guardar' 
             }));
           })
         );
@@ -221,8 +256,8 @@ export class OnboardingEffects implements OnInitEffects {
       this.actions$.pipe(
         ofType(OnboardingActions.completeOnboardingSuccess),
         tap(() => {
-          console.log('✅ Redirigiendo a página de confirmación...');
-          this.router.navigate(['/success']);
+          console.log('✅ Redirigiendo al dashboard para revisar perfil...');
+          this.router.navigate(['/dashboard']);
         })
       ),
     { dispatch: false }
@@ -236,56 +271,52 @@ export class OnboardingEffects implements OnInitEffects {
   }
 
   /**
-   * Mapea datos del backend (formato serializedData parseado) a OnboardingFormData
-   * El backend guarda en formato diferente al del frontend
+   * Mapea datos del backend (formato OnboardingData) a OnboardingFormData
+   * El backend guarda con estructura diferente
    */
   private mapFromBackendFormat(parsedData: any): OnboardingFormData {
     console.log('🔄 Iniciando mapeo de datos:', parsedData);
     const formData: OnboardingFormData = {};
 
-    // Personal Info
-    if (parsedData.personalInfo) {
-      formData.personalInfo = {
-        fullName: parsedData.personalInfo.fullName || '',
-        email: parsedData.personalInfo.email || ''
-      };
-    }
+    // Personal Info - mapear desde fullName y email directos
+    formData.personalInfo = {
+      fullName: parsedData.fullName || '',
+      email: parsedData.email || ''
+    };
 
-    // Profile - mapear desde el formato del backend
-    // El backend puede guardar con diferentes nombres: skills, skillName, etc.
+    // Profile - mapear desde skills array (strings) y summary
     if (parsedData.skills && Array.isArray(parsedData.skills)) {
       formData.profile = {
-        summary: parsedData.personalInfo?.summary || '',
-        skills: parsedData.skills.map((skill: any) => {
-          // Si skill es un objeto
-          if (typeof skill === 'object' && skill !== null) {
-            return {
-              name: skill.skillName || skill.name || '',
-              level: (skill.level || 'Intermedio') as 'Básico' | 'Intermedio' | 'Avanzado' | 'Experto',
-              yearsOfExperience: skill.yearsOfExperience || 0
-            };
-          }
-          // Si skill es un string
-          return {
-            name: skill,
-            level: 'Intermedio' as const,
-            yearsOfExperience: 0
-          };
-        })
+        summary: parsedData.summary || '',
+        skills: parsedData.skills.map((skillName: string) => ({
+          name: skillName,
+          level: 'Intermedio' as const,
+          yearsOfExperience: 0
+        }))
+      };
+    } else if (parsedData.summary) {
+      // Si no hay skills pero hay summary
+      formData.profile = {
+        summary: parsedData.summary,
+        skills: []
       };
     }
 
-    // Experience - mapear desde el formato del backend
+    // Experience - mapear desde experiences array
     if (parsedData.experiences && Array.isArray(parsedData.experiences)) {
-      const toDateOnly = (d?: string | null) => (d ? d.substring(0, 10) : undefined);
+      const toDateOnly = (d?: string | null) => {
+        if (!d) return undefined;
+        // Si es ISO string, extraer solo la fecha
+        return d.substring(0, 10);
+      };
       
       formData.experience = {
         jobs: parsedData.experiences.map((exp: any) => ({
-          company: exp.companyName || exp.company || '',
-          position: exp.role || exp.position || '',
-          startDate: toDateOnly(exp.startDate) || '',
-          endDate: toDateOnly(exp.endDate),
-          isCurrent: !exp.endDate
+          company: exp.company || '',
+          position: exp.role || '',
+          startDate: toDateOnly(exp.dateRange?.start) || '',
+          endDate: toDateOnly(exp.dateRange?.end),
+          isCurrent: !exp.dateRange?.end
         }))
       };
     }

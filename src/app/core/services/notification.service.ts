@@ -35,6 +35,19 @@ export class NotificationService {
       return;
     }
 
+    // Prevenir múltiples conexiones: verificar si ya está conectado o conectando
+    if (this.hubConnection) {
+      const state = this.hubConnection.state;
+      if (state === signalR.HubConnectionState.Connected) {
+        console.log('ℹ️ SignalR ya está conectado. Omitiendo nueva conexión.');
+        return;
+      }
+      if (state === signalR.HubConnectionState.Connecting) {
+        console.log('ℹ️ SignalR está conectando. Omitiendo nueva conexión.');
+        return;
+      }
+    }
+
     try {
       // Configurar conexión
       this.hubConnection = new signalR.HubConnectionBuilder()

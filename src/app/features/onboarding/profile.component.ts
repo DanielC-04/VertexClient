@@ -51,7 +51,7 @@ export class ProfileComponent implements OnInit {
 
   constructor() {
     this.profileForm = this.fb.group({
-      summary: ['', [Validators.required, Validators.minLength(50)]],
+      summary: ['', [Validators.required, Validators.minLength(20)]],
       skills: this.fb.array([], Validators.required)
     });
   }
@@ -60,9 +60,9 @@ export class ProfileComponent implements OnInit {
     // Establecer checkpoint en paso 2 (para resiliencia F5)
     this.store.dispatch(OnboardingActions.setCurrentStep({ step: 2 }));
 
-    // Cargar datos previos desde NgRx Store
-    this.formData$.subscribe(formData => {
-      console.log('📋 ProfileComponent - Datos recibidos del store:');
+    // Cargar datos previos desde NgRx Store - usar take(1) para evitar múltiples cargas
+    this.formData$.pipe(take(1)).subscribe(formData => {
+      console.log('📋 ProfileComponent - Datos recibidos del store (una sola vez):');
       console.log('   - formData:', formData);
       console.log('   - formData.profile:', formData.profile);
       console.log('   - skills actuales en formulario:', this.skills.length);
@@ -158,30 +158,52 @@ export class ProfileComponent implements OnInit {
     if (this.profileForm.valid) {
       const profileData: ProfileData = this.profileForm.value;
       
-      // Obtener el usuario autenticado del store (take(1) para auto-completar)
+      console.log('📝 ProfileData del formulario:', profileData);
+      console.log('   - Summary:', profileData.summary);
+      console.log('   - Skills:', profileData.skills);
+      
+      // Obtener el usuario autenticado y el formData actual del store
       this.store.select(AuthSelectors.selectUser).pipe(take(1)).subscribe(user => {
-        const formData = {
-          personalInfo: {
-            fullName: user?.fullName || '',
-            email: user?.email || ''
-          },
-          profile: profileData
-        };
+        console.log('👤 Usuario del store:', user);
         
-        console.log('💾 Guardando con personalInfo:', formData);
+        if (!user || !user.email) {
+          console.error('❌ No hay usuario autenticado');
+          alert('Error: No se pudo obtener la información del usuario. Por favor, inicia sesión nuevamente.');
+          return;
+        }
         
-        // Actualizar store local
-        this.store.dispatch(OnboardingActions.updateFormData({ formData }));
+        // Obtener formData previo para asegurar que personalInfo esté presente
+        this.formData$.pipe(take(1)).subscribe(currentFormData => {
+          console.log('📦 FormData actual del store:', currentFormData);
+          
+          const formData = {
+            personalInfo: {
+              fullName: user.fullName || '',
+              email: user.email
+            },
+            profile: profileData,
+            // Preservar experience si existe
+            ...(currentFormData.experience && { experience: currentFormData.experience })
+          };
+          
+          console.log('💾 FormData completo a guardar:', formData);
+          console.log('   - personalInfo:', formData.personalInfo);
+          console.log('   - profile.summary:', formData.profile.summary);
+          console.log('   - profile.skills.length:', formData.profile.skills.length);
+          
+          // Actualizar store local
+          this.store.dispatch(OnboardingActions.updateFormData({ formData }));
 
-        // Guardar progreso en backend y avanzar el checkpoint al paso 3
-        this.store.dispatch(OnboardingActions.saveProgress({
-          currentStep: 3,
-          formData
-        }));
+          // Guardar progreso en backend y avanzar el checkpoint al paso 3
+          this.store.dispatch(OnboardingActions.saveProgress({
+            currentStep: 3,
+            formData
+          }));
 
-        // Navegar al siguiente paso
-        this.store.dispatch(OnboardingActions.setCurrentStep({ step: 3 }));
-        this.router.navigate(['/onboarding/step3']);
+          // Navegar al siguiente paso
+          this.store.dispatch(OnboardingActions.setCurrentStep({ step: 3 }));
+          this.router.navigate(['/onboarding/step3']);
+        });
       });
     } else {
       this.profileForm.markAllAsTouched();

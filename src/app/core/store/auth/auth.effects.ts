@@ -5,6 +5,7 @@ import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import { map, catchError, exhaustMap, tap } from 'rxjs/operators';
 import { AuthService } from '../../services';
+import { NotificationService } from '../../services/notification.service';
 import * as AuthActions from './auth.actions';
 import * as OnboardingActions from '../onboarding/onboarding.actions';
 
@@ -16,6 +17,7 @@ import * as OnboardingActions from '../onboarding/onboarding.actions';
 export class AuthEffects {
   private actions$ = inject(Actions);
   private authService = inject(AuthService);
+  private notificationService = inject(NotificationService);
   private router = inject(Router);
   private store = inject(Store);
 
@@ -54,6 +56,9 @@ export class AuthEffects {
           
           console.log('✅ Login exitoso. Token guardado:', token.substring(0, 20) + '...');
           console.log('✅ Usuario:', user);
+          
+          // Iniciar conexión SignalR (solo se creará si no existe)
+          this.notificationService.startConnection();
           
           // Disparar recuperación de progreso de onboarding
           this.store.dispatch(OnboardingActions.initOnboarding());
@@ -111,6 +116,14 @@ export class AuthEffects {
           
           console.log('✅ Registro exitoso. Token guardado:', token.substring(0, 20) + '...');
           console.log('✅ Usuario:', user);
+          
+          // Iniciar conexión SignalR (solo se creará si no existe)
+          this.notificationService.startConnection();
+          
+          // Limpiar el estado de onboarding para el nuevo usuario
+          this.store.dispatch(OnboardingActions.resetOnboarding());
+          console.log('🧹 Estado de onboarding limpiado para nuevo usuario');
+          
           this.router.navigate(['/onboarding/step2']);
         })
       ),
@@ -144,7 +157,12 @@ export class AuthEffects {
         ofType(AuthActions.logout),
         tap(() => {
           this.authService.logout();
+          
+          // Limpiar el estado de onboarding
+          this.store.dispatch(OnboardingActions.resetOnboarding());
+          console.log('🧹 Estado de onboarding limpiado');
           console.log('👋 Logout exitoso');
+          
           this.router.navigate(['/login']);
         })
       ),
