@@ -104,10 +104,11 @@ export interface Job {
 /**
  * DTO para guardar el progreso del formulario
  * Enviar a POST /api/onboarding/save
+ * IMPORTANTE: serializedData debe ser un STRING JSON
  */
 export interface SaveOnboardingDto {
   currentStep: number;
-  data: OnboardingData; // objeto tipado
+  serializedData: string; // STRING JSON - el backend lo espera así
   isCompleted: boolean;
 }
 
@@ -118,7 +119,8 @@ export interface SaveOnboardingDto {
  */
 export interface OnboardingStatusDto {
   currentStep: number;
-  data: OnboardingData;
+  data?: OnboardingData; // Objeto ya parseado (opcional)
+  serializedData?: string; // JSON string (opcional, depende del backend)
   isCompleted: boolean;
   updatedAt: string;
 }

@@ -3,8 +3,10 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { take } from 'rxjs/operators';
 import * as OnboardingActions from '../../core/store/onboarding/onboarding.actions';
 import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
+import * as AuthSelectors from '../../core/store/auth/auth.selectors';
 import { ProfileData, Skill } from '../../core/models';
 
 /**
@@ -60,10 +62,18 @@ export class ProfileComponent implements OnInit {
 
     // Cargar datos previos desde NgRx Store
     this.formData$.subscribe(formData => {
-      if (formData.profile) {
+      console.log('📋 ProfileComponent - Datos recibidos del store:');
+      console.log('   - formData:', formData);
+      console.log('   - formData.profile:', formData.profile);
+      console.log('   - skills actuales en formulario:', this.skills.length);
+      
+      // Verificar si hay datos de perfil con skills
+      if (formData.profile && formData.profile.skills && formData.profile.skills.length > 0) {
+        console.log('✅ Detectados', formData.profile.skills.length, 'skills. Cargando en formulario...');
         this.loadProfileData(formData.profile);
-      } else {
-        // Agregar un skill inicial si no hay datos
+      } else if (this.skills.length === 0) {
+        // Solo agregar skill inicial si el FormArray está vacío y no hay datos
+        console.log('➕ No hay datos previos. Agregando skill inicial vacío');
         this.addSkill();
       }
     });
@@ -107,17 +117,38 @@ export class ProfileComponent implements OnInit {
 
   /**
    * Cargar datos previos en el formulario
+   * IMPORTANTE: patchValue NO funciona con FormArrays vacíos
+   * Debemos crear los controles primero
    */
   private loadProfileData(profile: ProfileData): void {
+    console.log('🔄 Cargando profile en formulario:', profile);
+    console.log('   - Summary:', profile.summary);
+    console.log('   - Skills:', profile.skills);
+    
+    // 1. Cargar el campo summary
     this.profileForm.patchValue({
-      summary: profile.summary
+      summary: profile.summary || ''
     });
 
-    // Limpiar FormArray y cargar skills
-    this.skills.clear();
-    profile.skills.forEach(skill => {
-      this.skills.push(this.createSkillFormGroup(skill));
-    });
+    // 2. Limpiar y recrear el FormArray de skills
+    // CRÍTICO: Limpiar antes de agregar nuevos
+    while (this.skills.length > 0) {
+      this.skills.removeAt(0);
+    }
+
+    // 3. Crear un FormGroup por cada skill y agregarlo al FormArray
+    if (profile.skills && profile.skills.length > 0) {
+      profile.skills.forEach((skill, index) => {
+        console.log(`   - Agregando skill ${index + 1}:`, skill);
+        const skillGroup = this.createSkillFormGroup(skill);
+        this.skills.push(skillGroup);
+      });
+    }
+    
+    console.log('✅ Formulario cargado:');
+    console.log('   - Summary:', this.profileForm.get('summary')?.value);
+    console.log('   - Total skills:', this.skills.length);
+    console.log('   - Valor del formulario:', this.profileForm.value);
   }
 
   /**
@@ -127,20 +158,31 @@ export class ProfileComponent implements OnInit {
     if (this.profileForm.valid) {
       const profileData: ProfileData = this.profileForm.value;
       
-      // Actualizar store local
-      this.store.dispatch(OnboardingActions.updateFormData({ 
-        formData: { profile: profileData } 
-      }));
+      // Obtener el usuario autenticado del store (take(1) para auto-completar)
+      this.store.select(AuthSelectors.selectUser).pipe(take(1)).subscribe(user => {
+        const formData = {
+          personalInfo: {
+            fullName: user?.fullName || '',
+            email: user?.email || ''
+          },
+          profile: profileData
+        };
+        
+        console.log('💾 Guardando con personalInfo:', formData);
+        
+        // Actualizar store local
+        this.store.dispatch(OnboardingActions.updateFormData({ formData }));
 
-      // Guardar progreso en backend y avanzar el checkpoint al paso 3
-      this.store.dispatch(OnboardingActions.saveProgress({
-        currentStep: 3,
-        formData: { profile: profileData }
-      }));
+        // Guardar progreso en backend y avanzar el checkpoint al paso 3
+        this.store.dispatch(OnboardingActions.saveProgress({
+          currentStep: 3,
+          formData
+        }));
 
-      // Navegar al siguiente paso
-      this.store.dispatch(OnboardingActions.setCurrentStep({ step: 3 }));
-      this.router.navigate(['/onboarding/step3']);
+        // Navegar al siguiente paso
+        this.store.dispatch(OnboardingActions.setCurrentStep({ step: 3 }));
+        this.router.navigate(['/onboarding/step3']);
+      });
     } else {
       this.profileForm.markAllAsTouched();
       alert('Por favor completa todos los campos requeridos');

@@ -70,14 +70,27 @@ export class AuthEffects {
   register$ = createEffect(() =>
     this.actions$.pipe(
       ofType(AuthActions.register),
-      exhaustMap(({ credentials }) =>
-        this.authService.register(credentials).pipe(
-          map((authResponse) => AuthActions.registerSuccess({ authResponse })),
-          catchError((error) =>
-            of(AuthActions.registerFailure({ error: error.message || 'Error en registro' }))
-          )
-        )
-      )
+      exhaustMap(({ credentials }) => {
+        console.log('📤 Enviando credenciales de registro:', credentials);
+        return this.authService.register(credentials).pipe(
+          map((authResponse) => {
+            console.log('✅ Registro exitoso:', authResponse);
+            return AuthActions.registerSuccess({ authResponse });
+          }),
+          catchError((error) => {
+            console.error('❌ Error en registro:', error);
+            console.error('Detalles del error:', {
+              status: error.status,
+              statusText: error.statusText,
+              message: error.error?.message || error.message,
+              errors: error.error?.errors
+            });
+            return of(AuthActions.registerFailure({ 
+              error: error.error?.message || error.message || 'Error en registro' 
+            }));
+          })
+        );
+      })
     )
   );
 

@@ -3,8 +3,11 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
+import { combineLatest } from 'rxjs';
+import { take } from 'rxjs/operators';
 import * as OnboardingActions from '../../core/store/onboarding/onboarding.actions';
 import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
+import * as AuthSelectors from '../../core/store/auth/auth.selectors';
 import { ExperienceData, Job } from '../../core/models';
 import { NotificationService } from '../../core/services/notification.service';
 
@@ -57,10 +60,18 @@ export class ExperienceComponent implements OnInit {
 
     // Cargar datos previos desde NgRx Store
     this.formData$.subscribe(formData => {
-      if (formData.experience && formData.experience.jobs.length > 0) {
+      console.log('📋 ExperienceComponent - Datos recibidos del store:');
+      console.log('   - formData:', formData);
+      console.log('   - formData.experience:', formData.experience);
+      console.log('   - jobs actuales en formulario:', this.jobs.length);
+      
+      // Verificar si hay datos de experiencia con jobs
+      if (formData.experience && formData.experience.jobs && formData.experience.jobs.length > 0) {
+        console.log('✅ Detectados', formData.experience.jobs.length, 'jobs. Cargando en formulario...');
         this.loadExperienceData(formData.experience);
-      } else {
-        // Agregar un job inicial si no hay datos
+      } else if (this.jobs.length === 0) {
+        // Solo agregar job inicial si el FormArray está vacío y no hay datos
+        console.log('➕ No hay datos previos. Agregando job inicial vacío');
         this.addJob();
       }
     });
@@ -122,12 +133,31 @@ export class ExperienceComponent implements OnInit {
 
   /**
    * Cargar datos previos en el formulario
+   * IMPORTANTE: patchValue NO funciona con FormArrays vacíos
+   * Debemos crear los controles primero
    */
   private loadExperienceData(experience: ExperienceData): void {
-    this.jobs.clear();
-    experience.jobs.forEach(job => {
-      this.jobs.push(this.createJobFormGroup(job));
-    });
+    console.log('🔄 Cargando experience en formulario:', experience);
+    console.log('   - Jobs:', experience.jobs);
+    
+    // Limpiar y recrear el FormArray de jobs
+    // CRÍTICO: Limpiar antes de agregar nuevos
+    while (this.jobs.length > 0) {
+      this.jobs.removeAt(0);
+    }
+
+    // Crear un FormGroup por cada job y agregarlo al FormArray
+    if (experience.jobs && experience.jobs.length > 0) {
+      experience.jobs.forEach((job, index) => {
+        console.log(`   - Agregando job ${index + 1}:`, job);
+        const jobGroup = this.createJobFormGroup(job);
+        this.jobs.push(jobGroup);
+      });
+    }
+    
+    console.log('✅ Formulario cargado:');
+    console.log('   - Total jobs:', this.jobs.length);
+    console.log('   - Valor del formulario:', this.experienceForm.value);
   }
 
   /**
@@ -142,21 +172,38 @@ export class ExperienceComponent implements OnInit {
         }))
       };
       
-      // Actualizar store local primero
-      this.store.dispatch(OnboardingActions.updateFormData({ 
-        formData: { experience: experienceData } 
-      }));
+      // Obtener usuario y formData del store en una sola suscripción
+      combineLatest([
+        this.store.select(AuthSelectors.selectUser),
+        this.store.select(OnboardingSelectors.selectFormData)
+      ]).pipe(take(1)).subscribe(([user, currentFormData]) => {
+        const completeFormData = {
+          personalInfo: currentFormData.personalInfo || {
+            fullName: user?.fullName || '',
+            email: user?.email || ''
+          },
+          profile: currentFormData.profile,
+          experience: experienceData
+        };
+        
+        console.log('💾 Completando con datos completos:', completeFormData);
+        
+        // Actualizar store local primero
+        this.store.dispatch(OnboardingActions.updateFormData({ 
+          formData: completeFormData
+        }));
 
-      // Guardar progreso del paso 3 (el effect de complete esperará 800ms)
-      this.store.dispatch(OnboardingActions.saveProgress({
-        currentStep: 3,
-        formData: { experience: experienceData }
-      }));
+        // Guardar progreso del paso 3 (el effect de complete esperará 800ms)
+        this.store.dispatch(OnboardingActions.saveProgress({
+          currentStep: 3,
+          formData: completeFormData
+        }));
 
-      // Completar onboarding
-      this.store.dispatch(OnboardingActions.completeOnboarding());
+        // Completar onboarding
+        this.store.dispatch(OnboardingActions.completeOnboarding());
 
-      console.log('🎉 Completando onboarding...');
+        console.log('🎉 Completando onboarding...');
+      });
     } else {
       this.experienceForm.markAllAsTouched();
       alert('Por favor completa todos los campos requeridos');

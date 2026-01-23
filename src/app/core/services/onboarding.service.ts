@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { SaveOnboardingDto, ResumeOnboardingDto, OnboardingFormData, OnboardingData } from '../models';
+import { SaveOnboardingDto, ResumeOnboardingDto, OnboardingFormData } from '../models';
 
 /**
  * Onboarding Service
@@ -20,52 +20,25 @@ export class OnboardingService {
    * Guardar progreso del formulario
    * POST /api/onboarding/save
    * Según Lógica de Sincronización del PDF
-   * IMPORTANTE: Mapea OnboardingFormData a OnboardingDataDto del backend
+   * IMPORTANTE: El backend .NET espera serializedData como STRING JSON
    */
   saveProgress(currentStep: number, formData: OnboardingFormData): Observable<any> {
-    // Mapear estructura del frontend al formato del backend
-    const backendData = this.mapToBackendFormat(formData);
+    console.log('💾 Preparando para guardar - FormData recibido:', formData);
+    
+    // El backend espera que le enviemos los datos en un formato específico
+    // Necesitamos serializar todo el formData a JSON string
+    const serializedData = JSON.stringify(formData);
+    
+    console.log('📦 SerializedData (string JSON):', serializedData);
 
     const dto: SaveOnboardingDto = {
       currentStep,
-      data: backendData,
+      serializedData, // <-- Aquí enviamos el STRING JSON
       isCompleted: false
     };
     
-    console.log('📤 Enviando al backend:', dto);
+    console.log('📤 DTO completo a enviar al backend:', dto);
     return this.http.post<any>(`${this.API_URL}/save`, dto);
-  }
-
-  /**
-   * Mapear OnboardingFormData (frontend) a OnboardingDataDto (backend)
-   */
-  private mapToBackendFormat(formData: OnboardingFormData): OnboardingData {
-    const fullName = formData.personalInfo?.fullName || '';
-    const summary = formData.profile?.summary || '';
-    const email = formData.personalInfo?.email || '';
-
-    const skills = (formData.profile?.skills || []).map((s) => s.name);
-
-    const experiences = (formData.experience?.jobs || []).map((job) => ({
-      company: job.company,
-      role: job.position,
-      dateRange: {
-        start: job.startDate,
-        end: job.endDate ?? null
-      }
-    }));
-
-    // Educations no se captura en el wizard actual
-    const educations: OnboardingData['educations'] = [];
-
-    return {
-      fullName,
-      email,
-      summary,
-      skills,
-      experiences,
-      educations
-    };
   }
 
   /**
