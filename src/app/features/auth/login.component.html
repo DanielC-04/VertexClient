@@ -1,143 +1,225 @@
 <!-- Login Component Template - Angular 21 Control Flow -->
-<div class="auth-container">
-  <div class="auth-card">
-    <div class="auth-header">
-      <h1>{{ showRegister() ? 'Registro' : 'Iniciar Sesión' }}</h1>
-      <p>Smart Resume Tracker</p>
-    </div>
-
-    <!-- Error Message (Control Flow @if) -->
-    @if (error$ | async; as error) {
-      <div class="alert alert-error">
-        {{ error }}
+<div class="login-container">
+  <!-- Left Side: Image (hidden on mobile) -->
+  <div class="image-side">
+    <img 
+      src="https://lh3.googleusercontent.com/aida-public/AB6AXuC3KrcmLyHhxUL_Ef05ikkZ4Y11jXtyah4RnaM_HO4Sfm9HbbDfCUb1IDmjbVKiliL_4EkAIbeuc1spZZUWyY6-_Y7LDSWxblZILFh78qKV0o3MN6ALVa3f5l2BmgNmsVSFvcWBU9oqSi9r41BgdM6kU3Qi-veWCeTiH7cMrST3Ahs-eTlOjzeLXaMW1lFmZPFZsRK128_KQTNsOTJBqCyyl-vbp6dt5Ss_uprqUdofqVM8wLJGZiTH0q1VVQKNmjIeH_te2usRtA"
+      alt="Person working on a laptop in a modern office setting"
+      class="background-image"
+    />
+    <div class="image-overlay"></div>
+    <div class="logo-overlay">
+      <div class="logo-container">
+        <div class="logo-icon">
+          <span class="material-symbols-outlined">signal_cellular_alt</span>
+        </div>
+        <h1 class="logo-text">VERTEX</h1>
       </div>
-    }
+    </div>
+  </div>
 
-    <!-- Login Form (Control Flow @if) -->
-    @if (!showRegister()) {
-      <form [formGroup]="loginForm" (ngSubmit)="onLogin()" class="auth-form">
-        <div class="form-group">
-          <label for="email">Email</label>
-          <input 
-            id="email"
-            type="email" 
-            formControlName="email"
-            placeholder="tu@email.com"
-            [class.error]="isFieldInvalid(loginForm, 'email')"
-          />
-          @if (isFieldInvalid(loginForm, 'email')) {
-            <span class="error-message">{{ getFieldError(loginForm, 'email') }}</span>
-          }
-        </div>
-
-        <div class="form-group">
-          <label for="password">Contraseña</label>
-          <input 
-            id="password"
-            type="password" 
-            formControlName="password"
-            placeholder="••••••••"
-            [class.error]="isFieldInvalid(loginForm, 'password')"
-          />
-          @if (isFieldInvalid(loginForm, 'password')) {
-            <span class="error-message">{{ getFieldError(loginForm, 'password') }}</span>
-          }
-        </div>
-
+  <!-- Right Side: Form -->
+  <div class="form-side">
+    <div class="form-content">
+      <!-- Tab Switcher -->
+      <div class="tab-switcher">
         <button 
-          type="submit" 
-          class="btn btn-primary"
-          [disabled]="(loading$ | async) || loginForm.invalid"
+          type="button"
+          class="tab-button"
+          [class.active]="!showRegister()"
+          (click)="!showRegister() ? null : toggleForm()"
         >
-          @if (loading$ | async) {
-            <span>Ingresando...</span>
-          } @else {
-            <span>Iniciar Sesión</span>
-          }
+          Iniciar Sesión
         </button>
-      </form>
-    }
-
-    <!-- Register Form (Control Flow @if) -->
-    @if (showRegister()) {
-      <form [formGroup]="registerForm" (ngSubmit)="onRegister()" class="auth-form">
-        <div class="form-group">
-          <label for="fullName">Nombre Completo</label>
-          <input 
-            id="fullName"
-            type="text" 
-            formControlName="fullName"
-            placeholder="Juan Pérez"
-            [class.error]="isFieldInvalid(registerForm, 'fullName')"
-          />
-          @if (isFieldInvalid(registerForm, 'fullName')) {
-            <span class="error-message">{{ getFieldError(registerForm, 'fullName') }}</span>
-          }
-        </div>
-
-        <div class="form-group">
-          <label for="regEmail">Email</label>
-          <input 
-            id="regEmail"
-            type="email" 
-            formControlName="email"
-            placeholder="tu@email.com"
-            [class.error]="isFieldInvalid(registerForm, 'email')"
-          />
-          @if (isFieldInvalid(registerForm, 'email')) {
-            <span class="error-message">{{ getFieldError(registerForm, 'email') }}</span>
-          }
-        </div>
-
-        <div class="form-group">
-          <label for="regPassword">Contraseña</label>
-          <input 
-            id="regPassword"
-            type="password" 
-            formControlName="password"
-            placeholder="••••••••"
-            [class.error]="isFieldInvalid(registerForm, 'password')"
-          />
-          @if (isFieldInvalid(registerForm, 'password')) {
-            <span class="error-message">{{ getFieldError(registerForm, 'password') }}</span>
-          }
-        </div>
-
-        <div class="form-group">
-          <label for="confirmPassword">Confirmar Contraseña</label>
-          <input 
-            id="confirmPassword"
-            type="password" 
-            formControlName="confirmPassword"
-            placeholder="••••••••"
-            [class.error]="isFieldInvalid(registerForm, 'confirmPassword')"
-          />
-          @if (registerForm.errors?.['passwordMismatch'] && registerForm.touched) {
-            <span class="error-message">Las contraseñas no coinciden</span>
-          }
-        </div>
-
         <button 
-          type="submit" 
-          class="btn btn-primary"
-          [disabled]="(loading$ | async) || registerForm.invalid"
+          type="button"
+          class="tab-button"
+          [class.active]="showRegister()"
+          (click)="showRegister() ? null : toggleForm()"
         >
-          @if (loading$ | async) {
-            <span>Registrando...</span>
-          } @else {
-            <span>Registrarse</span>
-          }
+          Registrarse
         </button>
-      </form>
-    }
+      </div>
 
-    <!-- Toggle Link -->
-    <div class="auth-footer">
-      @if (!showRegister()) {
-        <p>¿No tienes cuenta? <a (click)="toggleForm()">Regístrate aquí</a></p>
-      } @else {
-        <p>¿Ya tienes cuenta? <a (click)="toggleForm()">Inicia sesión</a></p>
+      <!-- Error Message (Control Flow @if) -->
+      @if (error$ | async; as error) {
+        <div class="alert alert-error">
+          {{ error }}
+        </div>
       }
+
+      <!-- Login Form (Control Flow @if) -->
+      @if (!showRegister()) {
+        <form [formGroup]="loginForm" (ngSubmit)="onLogin()" class="auth-form">
+          <div class="form-group">
+            <label for="email">Correo electrónico</label>
+            <div class="input-wrapper">
+              <span class="material-symbols-outlined input-icon">mail</span>
+              <input 
+                id="email"
+                type="email" 
+                formControlName="email"
+                placeholder="tu.correo@ejemplo.com"
+                [class.error]="isFieldInvalid(loginForm, 'email')"
+              />
+            </div>
+            @if (isFieldInvalid(loginForm, 'email')) {
+              <span class="error-message">{{ getFieldError(loginForm, 'email') }}</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label for="password">Contraseña</label>
+            <div class="input-wrapper">
+              <span class="material-symbols-outlined input-icon">lock</span>
+              <input 
+                id="password"
+                type="password" 
+                formControlName="password"
+                placeholder="Tu contraseña segura"
+                [class.error]="isFieldInvalid(loginForm, 'password')"
+              />
+            </div>
+            @if (isFieldInvalid(loginForm, 'password')) {
+              <span class="error-message">{{ getFieldError(loginForm, 'password') }}</span>
+            }
+          </div>
+
+          <button 
+            type="submit" 
+            class="btn btn-primary"
+            [disabled]="(loading$ | async) || loginForm.invalid"
+          >
+            @if (loading$ | async) {
+              <span>Ingresando...</span>
+            } @else {
+              <span>Continuar</span>
+            }
+          </button>
+        </form>
+
+        <!-- Divider -->
+        <div class="divider">
+          <span class="divider-text">o continuar con google</span>
+        </div>
+
+        <!-- Google Sign In -->
+        <button type="button" class="btn btn-google">
+          <svg class="google-icon" viewBox="0 0 24 24">
+            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
+            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
+            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"></path>
+            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
+          </svg>
+          Continuar con Google
+        </button>
+      }
+
+      <!-- Register Form (Control Flow @if) -->
+      @if (showRegister()) {
+        <form [formGroup]="registerForm" (ngSubmit)="onRegister()" class="auth-form">
+          <div class="form-group">
+            <label for="fullName">Nombre Completo</label>
+            <div class="input-wrapper">
+              <span class="material-symbols-outlined input-icon">person</span>
+              <input 
+                id="fullName"
+                type="text" 
+                formControlName="fullName"
+                placeholder="Juan Pérez"
+                [class.error]="isFieldInvalid(registerForm, 'fullName')"
+              />
+            </div>
+            @if (isFieldInvalid(registerForm, 'fullName')) {
+              <span class="error-message">{{ getFieldError(registerForm, 'fullName') }}</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label for="regEmail">Correo electrónico</label>
+            <div class="input-wrapper">
+              <span class="material-symbols-outlined input-icon">mail</span>
+              <input 
+                id="regEmail"
+                type="email" 
+                formControlName="email"
+                placeholder="tu.correo@ejemplo.com"
+                [class.error]="isFieldInvalid(registerForm, 'email')"
+              />
+            </div>
+            @if (isFieldInvalid(registerForm, 'email')) {
+              <span class="error-message">{{ getFieldError(registerForm, 'email') }}</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label for="regPassword">Contraseña</label>
+            <div class="input-wrapper">
+              <span class="material-symbols-outlined input-icon">lock</span>
+              <input 
+                id="regPassword"
+                type="password" 
+                formControlName="password"
+                placeholder="Tu contraseña segura"
+                [class.error]="isFieldInvalid(registerForm, 'password')"
+              />
+            </div>
+            @if (isFieldInvalid(registerForm, 'password')) {
+              <span class="error-message">{{ getFieldError(registerForm, 'password') }}</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label for="confirmPassword">Confirmar Contraseña</label>
+            <div class="input-wrapper">
+              <span class="material-symbols-outlined input-icon">lock</span>
+              <input 
+                id="confirmPassword"
+                type="password" 
+                formControlName="confirmPassword"
+                placeholder="Confirma tu contraseña"
+                [class.error]="isFieldInvalid(registerForm, 'confirmPassword')"
+              />
+            </div>
+            @if (registerForm.errors?.['passwordMismatch'] && registerForm.touched) {
+              <span class="error-message">Las contraseñas no coinciden</span>
+            }
+          </div>
+
+          <button 
+            type="submit" 
+            class="btn btn-primary"
+            [disabled]="(loading$ | async) || registerForm.invalid"
+          >
+            @if (loading$ | async) {
+              <span>Registrando...</span>
+            } @else {
+              <span>Continuar</span>
+            }
+          </button>
+        </form>
+
+        <!-- Divider -->
+        <div class="divider">
+          <span class="divider-text">o continuar con google</span>
+        </div>
+
+        <!-- Google Sign In -->
+        <button type="button" class="btn btn-google">
+          <svg class="google-icon" viewBox="0 0 24 24">
+            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
+            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
+            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"></path>
+            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
+          </svg>
+          Continuar con Google
+        </button>
+      }
+
+      <!-- Footer -->
+      <div class="login-footer">
+        <p class="copyright">© 2026 Vertex Productivity Inc.</p>
+      </div>
     </div>
   </div>
 </div>

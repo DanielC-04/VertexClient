@@ -6,11 +6,10 @@ import { authGuard, stepGuard } from './core/guards';
  * Con Guards funcionales para protección de rutas
  */
 export const routes: Routes = [
-  // Redirect root to login
+  // Landing Page (Home)
   {
     path: '',
-    redirectTo: '/login',
-    pathMatch: 'full'
+    loadComponent: () => import('./features/landing/landing.component').then(m => m.LandingComponent)
   },
 
   // Auth Routes
