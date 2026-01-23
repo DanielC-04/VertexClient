@@ -11,6 +11,11 @@ import { authReducer } from './core/store/auth/auth.reducer';
 import { onboardingReducer } from './core/store/onboarding/onboarding.reducer';
 import { AuthEffects } from './core/store/auth/auth.effects';
 import { OnboardingEffects } from './core/store/onboarding/onboarding.effects';
+import { en_US, provideNzI18n } from 'ng-zorro-antd/i18n';
+import { registerLocaleData } from '@angular/common';
+import en from '@angular/common/locales/en';
+
+registerLocaleData(en);
 
 /**
  * Application Configuration - Angular 21
@@ -44,6 +49,6 @@ export const appConfig: ApplicationConfig = {
       autoPause: true,
       trace: false,
       traceLimit: 75
-    })
+    }), provideNzI18n(en_US)
   ]
 };
