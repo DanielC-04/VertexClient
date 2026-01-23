@@ -1,10 +1,10 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { combineLatest } from 'rxjs';
-import { take } from 'rxjs/operators';
+import { combineLatest, Subject } from 'rxjs';
+import { take, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import * as OnboardingActions from '../../core/store/onboarding/onboarding.actions';
 import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
@@ -38,11 +38,12 @@ import { getJobFieldError, ValidationMessages } from '../../core/validators';
   styleUrl: './experience.component.css',
   providers: [NzMessageService]
 })
-export class ExperienceComponent implements OnInit {
+export class ExperienceComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private router = inject(Router);
   private message = inject(NzMessageService);
+  private destroy$ = new Subject<void>();
 
   // Signals
   currentStep = signal(3);
@@ -57,6 +58,7 @@ export class ExperienceComponent implements OnInit {
   formData$ = this.store.select(OnboardingSelectors.selectFormData);
   saving$ = this.store.select(OnboardingSelectors.selectOnboardingSaving);
   loading$ = this.store.select(OnboardingSelectors.selectOnboardingLoading);
+  user$ = this.store.select(AuthSelectors.selectUser);
 
   constructor() {
     // Configurar fecha máxima (hoy) en formato YYYY-MM-DD
@@ -89,6 +91,25 @@ export class ExperienceComponent implements OnInit {
         this.addJob();
       }
     });
+
+    // Auto-guardado: guardar cambios mientras el usuario escribe (con debounce de 2 segundos)
+    this.experienceForm.valueChanges
+      .pipe(
+        takeUntil(this.destroy$),
+        debounceTime(2000),
+        distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr))
+      )
+      .subscribe(() => {
+        if (this.experienceForm.valid) {
+          console.log('💾 Auto-guardando progreso del step 3...');
+          this.autoSave();
+        }
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   /**
@@ -196,6 +217,41 @@ export class ExperienceComponent implements OnInit {
     console.log('   - Total jobs:', this.jobs.length);
     console.log('   - Formulario válido:', this.experienceForm.valid);
     console.log('   - Valor del formulario:', this.experienceForm.value);
+  }
+
+  /**
+   * Auto-guardar progreso sin navegar
+   */
+  private autoSave(): void {
+    const experienceData: ExperienceData = {
+      jobs: this.experienceForm.value.jobs.map((job: any) => ({
+        company: job.company,
+        position: job.position,
+        startDate: job.startDate,
+        endDate: job.isCurrent ? '' : job.endDate,
+        isCurrent: job.isCurrent
+      }))
+    };
+
+    combineLatest([this.user$, this.formData$])
+      .pipe(take(1))
+      .subscribe(([user, currentFormData]) => {
+        const formData = {
+          personalInfo: {
+            fullName: user?.fullName || '',
+            email: user?.email || ''
+          },
+          profile: currentFormData.profile,
+          experience: experienceData
+        };
+
+        // Solo actualizar store y guardar en backend, NO navegar
+        this.store.dispatch(OnboardingActions.updateFormData({ formData }));
+        this.store.dispatch(OnboardingActions.saveProgress({
+          currentStep: 3,
+          formData
+        }));
+      });
   }
 
   /**

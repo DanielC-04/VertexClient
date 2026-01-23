@@ -226,3 +226,48 @@ export function fullNameValidator(): ValidatorFn {
     return null;
   };
 }
+
+/**
+ * Validador: Contraseña fuerte
+ * Requiere: 
+ * - Al menos 8 caracteres
+ * - Al menos una mayúscula
+ * - Al menos una minúscula
+ * - Al menos un número
+ * - Al menos un carácter especial
+ */
+export function strongPasswordValidator(): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    if (!control.value) return null;
+    
+    const value = control.value;
+    const errors: ValidationErrors = {};
+    
+    // Verificar longitud mínima
+    if (value.length < 8) {
+      errors['minLength'] = true;
+    }
+    
+    // Verificar mayúscula
+    if (!/[A-Z]/.test(value)) {
+      errors['noUppercase'] = true;
+    }
+    
+    // Verificar minúscula
+    if (!/[a-z]/.test(value)) {
+      errors['noLowercase'] = true;
+    }
+    
+    // Verificar número
+    if (!/[0-9]/.test(value)) {
+      errors['noNumber'] = true;
+    }
+    
+    // Verificar carácter especial
+    if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(value)) {
+      errors['noSpecialChar'] = true;
+    }
+    
+    return Object.keys(errors).length > 0 ? errors : null;
+  };
+}

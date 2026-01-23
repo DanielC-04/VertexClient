@@ -14,13 +14,39 @@ export interface AuthState {
   error: string | null;
 }
 
-export const initialState: AuthState = {
-  user: null,
-  token: null,
-  isAuthenticated: false,
-  loading: false,
-  error: null,
-};
+/**
+ * Inicializar estado desde localStorage para resiliencia F5 y navegación
+ */
+function getInitialAuthState(): AuthState {
+  try {
+    const token = localStorage.getItem('jwt_token');
+    const userData = localStorage.getItem('user_data');
+    
+    if (token && userData) {
+      const user = JSON.parse(userData);
+      console.log('🔄 Estado de auth restaurado desde localStorage');
+      return {
+        user,
+        token,
+        isAuthenticated: true,
+        loading: false,
+        error: null,
+      };
+    }
+  } catch (error) {
+    console.error('❌ Error restaurando estado de auth:', error);
+  }
+  
+  return {
+    user: null,
+    token: null,
+    isAuthenticated: false,
+    loading: false,
+    error: null,
+  };
+}
+
+export const initialState: AuthState = getInitialAuthState();
 
 export const authReducer = createReducer(
   initialState,

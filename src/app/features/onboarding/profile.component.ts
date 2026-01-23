@@ -1,9 +1,10 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { take } from 'rxjs/operators';
+import { take, debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { Subject, takeUntil } from 'rxjs';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import * as OnboardingActions from '../../core/store/onboarding/onboarding.actions';
 import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
@@ -36,11 +37,12 @@ import { getSkillFieldError, ValidationMessages } from '../../core/validators';
   styleUrl: './profile.component.css',
   providers: [NzMessageService]
 })
-export class ProfileComponent implements OnInit {
+export class ProfileComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private store = inject(Store);
   private router = inject(Router);
   private message = inject(NzMessageService);
+  private destroy$ = new Subject<void>();
 
   // Signals
   currentStep = signal(2);
@@ -51,6 +53,7 @@ export class ProfileComponent implements OnInit {
   // Store selectors
   formData$ = this.store.select(OnboardingSelectors.selectFormData);
   saving$ = this.store.select(OnboardingSelectors.selectOnboardingSaving);
+  user$ = this.store.select(AuthSelectors.selectUser);
 
   // Skill levels para dropdown
   skillLevels: Array<'Básico' | 'Intermedio' | 'Avanzado' | 'Experto'> = [
@@ -95,6 +98,25 @@ export class ProfileComponent implements OnInit {
         this.addSkill();
       }
     });
+
+    // Auto-guardado: guardar cambios mientras el usuario escribe (con debounce de 2 segundos)
+    this.profileForm.valueChanges
+      .pipe(
+        takeUntil(this.destroy$),
+        debounceTime(2000), // Esperar 2 segundos después del último cambio
+        distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr))
+      )
+      .subscribe(() => {
+        if (this.profileForm.valid) {
+          console.log('💾 Auto-guardando progreso del step 2...');
+          this.autoSave();
+        }
+      });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
   }
 
   /**
@@ -174,6 +196,36 @@ export class ProfileComponent implements OnInit {
     console.log('   - Summary:', this.profileForm.get('summary')?.value);
     console.log('   - Total skills:', this.skills.length);
     console.log('   - Valor del formulario:', this.profileForm.value);
+  }
+
+  /**
+   * Auto-guardar progreso sin navegar
+   */
+  private autoSave(): void {
+    const profileData: ProfileData = {
+      summary: this.profileForm.value.summary,
+      skills: this.profileForm.value.skills
+    };
+
+    this.user$.pipe(take(1)).subscribe(user => {
+      this.formData$.pipe(take(1)).subscribe(currentFormData => {
+        const formData = {
+          personalInfo: {
+            fullName: user?.fullName || '',
+            email: user?.email || ''
+          },
+          profile: profileData,
+          ...(currentFormData.experience && { experience: currentFormData.experience })
+        };
+
+        // Solo actualizar store y guardar en backend, NO navegar
+        this.store.dispatch(OnboardingActions.updateFormData({ formData }));
+        this.store.dispatch(OnboardingActions.saveProgress({
+          currentStep: 2,
+          formData
+        }));
+      });
+    });
   }
 
   /**

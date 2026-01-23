@@ -33,9 +33,52 @@ export class AuthEffects {
       exhaustMap(({ credentials }) =>
         this.authService.login(credentials).pipe(
           map((authResponse) => AuthActions.loginSuccess({ authResponse })),
-          catchError((error) =>
-            of(AuthActions.loginFailure({ error: error.message || 'Error en login' }))
-          )
+          catchError((error) => {
+            console.error('❌ Error en login:', error.status, error.statusText);
+            
+            // Extraer el mensaje más específico posible del backend
+            let errorMessage = 'Error al iniciar sesión';
+            
+            // Prioridad 1: error.error.message (camelCase)
+            if (error.error?.message && typeof error.error.message === 'string') {
+              errorMessage = error.error.message;
+            }
+            // Prioridad 2: error.error.Message (PascalCase - .NET)
+            else if (error.error?.Message && typeof error.error.Message === 'string') {
+              errorMessage = error.error.Message;
+            }
+            // Prioridad 3: error.error.error (campo error anidado)
+            else if (error.error?.error && typeof error.error.error === 'string') {
+              errorMessage = error.error.error;
+            }
+            // Prioridad 4: error.error.Error (PascalCase anidado)
+            else if (error.error?.Error && typeof error.error.Error === 'string') {
+              errorMessage = error.error.Error;
+            }
+            // Prioridad 5: error.error.title (usado en algunos backends)
+            else if (error.error?.title && typeof error.error.title === 'string') {
+              errorMessage = error.error.title;
+            }
+            // Prioridad 6: error.error.errors[0] (array de errores)
+            else if (error.error?.errors && Array.isArray(error.error.errors) && error.error.errors.length > 0) {
+              errorMessage = error.error.errors[0];
+            }
+            // Prioridad 7: error.error como string directo
+            else if (typeof error.error === 'string' && error.error.trim() !== '') {
+              errorMessage = error.error;
+            }
+            // Prioridad 8: error.message (mensaje genérico de Angular/HTTP)
+            else if (error.message && !error.message.includes('Http failure response')) {
+              errorMessage = error.message;
+            }
+            // Fallback: construir mensaje con status
+            else {
+              errorMessage = `Error ${error.status || ''}: ${error.statusText || 'Error en la solicitud'}`;
+            }
+            
+            console.log('📤 Error:', errorMessage);
+            return of(AuthActions.loginFailure({ error: errorMessage }));
+          })
         )
       )
     )
@@ -88,16 +131,41 @@ export class AuthEffects {
             return AuthActions.registerSuccess({ authResponse });
           }),
           catchError((error) => {
-            console.error('❌ Error en registro:', error);
-            console.error('Detalles del error:', {
-              status: error.status,
-              statusText: error.statusText,
-              message: error.error?.message || error.message,
-              errors: error.error?.errors
-            });
-            return of(AuthActions.registerFailure({ 
-              error: error.error?.message || error.message || 'Error en registro' 
-            }));
+            console.error('❌ Error en register:', error.status, error.statusText);
+            
+            // Extraer el mensaje más específico posible del backend
+            let errorMessage = 'Error al registrar usuario';
+            
+            if (error.error?.message && typeof error.error.message === 'string') {
+              errorMessage = error.error.message;
+            }
+            else if (error.error?.Message && typeof error.error.Message === 'string') {
+              errorMessage = error.error.Message;
+            }
+            else if (error.error?.error && typeof error.error.error === 'string') {
+              errorMessage = error.error.error;
+            }
+            else if (error.error?.Error && typeof error.error.Error === 'string') {
+              errorMessage = error.error.Error;
+            }
+            else if (error.error?.title && typeof error.error.title === 'string') {
+              errorMessage = error.error.title;
+            }
+            else if (error.error?.errors && Array.isArray(error.error.errors) && error.error.errors.length > 0) {
+              errorMessage = error.error.errors[0];
+            }
+            else if (typeof error.error === 'string' && error.error.trim() !== '') {
+              errorMessage = error.error;
+            }
+            else if (error.message && !error.message.includes('Http failure response')) {
+              errorMessage = error.message;
+            }
+            else {
+              errorMessage = `Error ${error.status || ''}: ${error.statusText || 'Error en la solicitud'}`;
+            }
+            
+            console.log('📤 Error:', errorMessage);
+            return of(AuthActions.registerFailure({ error: errorMessage }));
           })
         );
       })

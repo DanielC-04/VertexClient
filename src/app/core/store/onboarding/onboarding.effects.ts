@@ -106,16 +106,25 @@ export class OnboardingEffects implements OnInitEffects {
   /**
    * Effect: Init Success - Navegar al Step Guardado
    * Evita loops comprobando la URL actual
+   * NO redirige si el usuario está editando desde dashboard/success
    */
   initSuccess$ = createEffect(
     () =>
       this.actions$.pipe(
         ofType(OnboardingActions.initOnboardingSuccess),
         tap(({ data }) => {
+          const currentUrl = this.router.url;
+          
+          // Si está en onboarding, no redirigir (permitir edición)
+          if (currentUrl.includes('/onboarding')) {
+            console.log('📝 Usuario en modo edición, no redirigir');
+            return;
+          }
+          
           // Si el onboarding ya está completado, ir a /dashboard
           if (data.isCompleted) {
             console.log('✅ Onboarding completado previamente. Navegando al dashboard...');
-            if (this.router.url !== '/dashboard' && this.router.url !== '/success') {
+            if (currentUrl !== '/dashboard' && currentUrl !== '/success') {
               this.router.navigate(['/dashboard']);
             }
             return;
@@ -125,7 +134,7 @@ export class OnboardingEffects implements OnInitEffects {
           const step = data.currentStep;
           if (step >= 2 && step <= 3) {
             const target = `/onboarding/step${step}`;
-            if (this.router.url !== target) {
+            if (currentUrl !== target) {
               console.log(`➡️ Navegando al paso ${step}`);
               this.router.navigate([target]);
             }

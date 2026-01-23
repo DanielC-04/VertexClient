@@ -37,6 +37,14 @@ export const ValidationMessages = {
   incompleteFullName: 'Debe incluir al menos nombre y apellido',
   repeatedNumbers: 'No se permiten números repetidos consecutivamente',
   
+  // Contraseña
+  weakPassword: 'La contraseña no cumple con los requisitos de seguridad',
+  noUppercase: 'Debe contener al menos una letra mayúscula',
+  noLowercase: 'Debe contener al menos una letra minúscula',
+  noNumber: 'Debe contener al menos un número',
+  noSpecialChar: 'Debe contener al menos un carácter especial (!@#$%^&*)',
+  passwordTooShort: 'La contraseña debe tener al menos 8 caracteres',
+  
   // Específicos de Vertex
   profile: {
     summaryRequired: 'El resumen profesional es obligatorio',
