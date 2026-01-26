@@ -1,14 +1,24 @@
+// Angular Core
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
+
+// Third-party Libraries
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import { map, catchError, exhaustMap, tap } from 'rxjs/operators';
 import { NzMessageService } from 'ng-zorro-antd/message';
+
+// Core - Services
 import { AuthService } from '../../services';
 import { NotificationService } from '../../services/notification.service';
+
+// Core - Store Actions
 import * as AuthActions from './auth.actions';
 import * as OnboardingActions from '../onboarding/onboarding.actions';
+
+// Core - Constants
+import { StorageKeys, AppRoutes } from '../../constants';
 
 /**
  * Auth Effects - NgRx Store
@@ -96,8 +106,8 @@ export class AuthEffects {
           const token = authResponse.data.token;
           const user = { email: authResponse.data.email, fullName: authResponse.data.fullName };
           
-          localStorage.setItem('jwt_token', token);
-          localStorage.setItem('user_data', JSON.stringify(user));
+          localStorage.setItem(StorageKeys.JwtToken, token);
+          localStorage.setItem(StorageKeys.UserData, JSON.stringify(user));
           
           console.log('✅ Login exitoso. Token guardado:', token.substring(0, 20) + '...');
           console.log('✅ Usuario:', user);
@@ -109,8 +119,12 @@ export class AuthEffects {
           this.notificationService.startConnection();
           
           // Disparar recuperación de progreso de onboarding
+          console.log('🔄 Disparando initOnboarding para recuperar progreso...');
           this.store.dispatch(OnboardingActions.initOnboarding());
-          // Navegación será manejada por initSuccess$ según currentStep
+          
+          // La navegación será manejada por initSuccess$ según:
+          // - Si isCompleted=true → dashboard
+          // - Si isCompleted=false → paso guardado (currentStep)
         })
       ),
     { dispatch: false }
@@ -184,8 +198,8 @@ export class AuthEffects {
           const token = authResponse.data.token;
           const user = { email: authResponse.data.email, fullName: authResponse.data.fullName };
           
-          localStorage.setItem('jwt_token', token);
-          localStorage.setItem('user_data', JSON.stringify(user));
+          localStorage.setItem(StorageKeys.JwtToken, token);
+          localStorage.setItem(StorageKeys.UserData, JSON.stringify(user));
           
           console.log('✅ Registro exitoso. Token guardado:', token.substring(0, 20) + '...');
           console.log('✅ Usuario:', user);
@@ -199,8 +213,9 @@ export class AuthEffects {
           // Limpiar el estado de onboarding para el nuevo usuario
           this.store.dispatch(OnboardingActions.resetOnboarding());
           console.log('🧹 Estado de onboarding limpiado para nuevo usuario');
+          console.log('➡️ Navegando al perfil (primer paso del onboarding)...');
           
-          this.router.navigate(['/onboarding/step2']);
+          this.router.navigate([AppRoutes.Onboarding.Profile]);
         })
       ),
     { dispatch: false }
@@ -239,7 +254,7 @@ export class AuthEffects {
           console.log('🧹 Estado de onboarding limpiado');
           console.log('👋 Logout exitoso');
           
-          this.router.navigate(['/login']);
+          this.router.navigate([AppRoutes.Login]);
         })
       ),
     { dispatch: false }

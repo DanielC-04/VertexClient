@@ -1,1 +1,1 @@
-export * from './login.component';
+export * from './components/login/login.component';

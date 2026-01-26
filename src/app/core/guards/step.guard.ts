@@ -1,10 +1,18 @@
+// Angular Core
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, ActivatedRouteSnapshot } from '@angular/router';
+
+// Third-party Libraries
 import { Store } from '@ngrx/store';
 import { map, take, tap, withLatestFrom } from 'rxjs/operators';
+
+// Core - Selectors & Actions
 import { selectCurrentStep, selectOnboardingLoading } from '../store/onboarding/onboarding.selectors';
 import { selectIsAuthenticated } from '../store/auth/auth.selectors';
 import * as OnboardingActions from '../store/onboarding/onboarding.actions';
+
+// Core - Constants
+import { AppRoutes } from '../constants';
 
 /**
  * Step Navigation Guard - CanActivateFn (Angular 21 Functional Guard)
@@ -48,7 +56,7 @@ export const stepGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state) =
       // Validar autenticación
       if (!isAuth) {
         console.warn('⚠️ No autenticado. Redirigiendo a login...');
-        return router.createUrlTree(['/login']);
+        return router.createUrlTree([AppRoutes.Login]);
       }
 
       // Step 2 siempre es accesible después del login
@@ -62,7 +70,7 @@ export const stepGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state) =
           return true;
         } else {
           console.warn('⚠️ Debes completar el Paso 2 primero. Redirigiendo...');
-          return router.createUrlTree(['/onboarding/step2']);
+          return router.createUrlTree([AppRoutes.Onboarding.Profile]);
         }
       }
 

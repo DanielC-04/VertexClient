@@ -1,1 +1,1 @@
-export * from './success.component';
+export * from './components/success/success.component';

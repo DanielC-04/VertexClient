@@ -2,11 +2,12 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
-import * as AuthSelectors from '../../core/store/auth/auth.selectors';
-import * as AuthActions from '../../core/store/auth/auth.actions';
-import { OnboardingFormData, User } from '../../core/models';
-import { NotificationService } from '../../core/services/notification.service';
+import { AppRoutes } from '../../../../core/constants';
+import * as OnboardingSelectors from '../../../../core/store/onboarding/onboarding.selectors';
+import * as AuthSelectors from '../../../../core/store/auth/auth.selectors';
+import * as AuthActions from '../../../../core/store/auth/auth.actions';
+import { OnboardingFormData, User } from '../../../../core/models';
+import { NotificationService } from '../../../../core/services/notification.service';
 
 /**
  * Dashboard Component - Standalone (Angular 21)
@@ -44,27 +45,24 @@ export class DashboardComponent implements OnInit {
       console.log('📋 Datos del formulario en dashboard:', this.formData);
     });
 
-    // Verificar que el onboarding esté completado
-    this.isCompleted$.subscribe(isCompleted => {
-      if (!isCompleted) {
-        console.warn('⚠️ Onboarding no completado, redirigiendo...');
-        this.router.navigate(['/onboarding/step2']);
-      }
-    });
+    // NOTA: No verificamos isCompleted aquí porque:
+    // 1. El authGuard ya protege esta ruta
+    // 2. El efecto initSuccess$ redirige si no está completo
+    // 3. Verificar aquí crea loops de redirección
   }
 
   /**
    * Editar perfil - volver al onboarding
    */
   editProfile(): void {
-    this.router.navigate(['/onboarding/step2']);
+    this.router.navigate([AppRoutes.Onboarding.Profile]);
   }
 
   /**
    * Editar experiencia - ir al step 3
    */
   editExperience(): void {
-    this.router.navigate(['/onboarding/step3']);
+    this.router.navigate([AppRoutes.Onboarding.Experience]);
   }
 
   /**

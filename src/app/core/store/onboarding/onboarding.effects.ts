@@ -1,14 +1,26 @@
+// Angular Core
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
+
+// Third-party Libraries
 import { Actions, createEffect, ofType, OnInitEffects } from '@ngrx/effects';
 import { Action, Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import { map, catchError, exhaustMap, tap, withLatestFrom, debounceTime, switchMap } from 'rxjs/operators';
+
+// Core - Services
 import { OnboardingService } from '../../services';
+
+// Core - Models
 import { OnboardingFormData, OnboardingData } from '../../models';
+
+// Core - Store Actions & Selectors
 import * as OnboardingActions from './onboarding.actions';
 import * as OnboardingSelectors from './onboarding.selectors';
 import * as AuthSelectors from '../auth/auth.selectors';
+
+// Core - Constants
+import { AppRoutes } from '../../constants';
 
 /**
  * Onboarding Effects - NgRx Store
@@ -115,29 +127,76 @@ export class OnboardingEffects implements OnInitEffects {
         tap(({ data }) => {
           const currentUrl = this.router.url;
           
-          // Si está en onboarding, no redirigir (permitir edición)
-          if (currentUrl.includes('/onboarding')) {
-            console.log('📝 Usuario en modo edición, no redirigir');
+          console.log('📥 === INIT SUCCESS - RECUPERANDO PROGRESO ===');
+          console.log('   - URL actual:', currentUrl);
+          console.log('   - Paso guardado (currentStep):', data.currentStep);
+          console.log('   - Onboarding completado (isCompleted):', data.isCompleted);
+          console.log('   - Tipo de isCompleted:', typeof data.isCompleted);
+          console.log('   - Datos recuperados:', {
+            hasPersonalInfo: !!data.formData.personalInfo,
+            hasProfile: !!data.formData.profile,
+            hasExperience: !!data.formData.experience
+          });
+          
+          // FALLBACK: Si el backend no guardó isCompleted correctamente,
+          // verificar si TODOS los datos están completos (personalInfo, profile, experience con jobs)
+          const hasAllData = !!(
+            data.formData.personalInfo && 
+            data.formData.profile && 
+            data.formData.profile.skills.length > 0 &&
+            data.formData.experience && 
+            data.formData.experience.jobs.length > 0
+          );
+          
+          const isReallyCompleted = data.isCompleted === true || hasAllData;
+          
+          if (hasAllData && !data.isCompleted) {
+            console.warn('⚠️ BACKEND NO GUARDÓ isCompleted CORRECTAMENTE');
+            console.warn('   Todos los datos están presentes, forzando navegación a dashboard');
+          }
+          
+          // IMPORTANTE: Verificar primero si está completado (mayor prioridad)
+          // Si el onboarding ya está completado, SIEMPRE ir a /dashboard
+          // EXCEPTO si ya está en el dashboard (para evitar loops)
+          if (isReallyCompleted) {
+            if (currentUrl === AppRoutes.Dashboard) {
+              console.log('✅ Usuario ya está en dashboard con onboarding completado');
+              return;
+            }
+            console.log('✅ Onboarding COMPLETADO → Navegando al dashboard...');
+            setTimeout(() => {
+              this.router.navigate([AppRoutes.Dashboard]);
+            }, 300);
             return;
           }
           
-          // Si el onboarding ya está completado, ir a /dashboard
-          if (data.isCompleted) {
-            console.log('✅ Onboarding completado previamente. Navegando al dashboard...');
-            if (currentUrl !== '/dashboard' && currentUrl !== '/success') {
-              this.router.navigate(['/dashboard']);
-            }
+          // Si está en onboarding, dashboard o success, NO redirigir
+          // (esta validación solo aplica para onboarding incompleto)
+          if (currentUrl.includes('/onboarding') || 
+              currentUrl === AppRoutes.Dashboard || 
+              currentUrl === AppRoutes.Onboarding.Success) {
+            console.log('✋ Usuario en ruta válida, no redirigir');
             return;
           }
 
-          // Si no está completado, navegar al paso guardado
-          const step = data.currentStep;
-          if (step >= 2 && step <= 3) {
-            const target = `/onboarding/step${step}`;
-            if (currentUrl !== target) {
-              console.log(`➡️ Navegando al paso ${step}`);
-              this.router.navigate([target]);
+          // Si no está completado, navegar al paso guardado solo si estamos en login o landing
+          if (currentUrl === AppRoutes.Login || currentUrl === AppRoutes.Landing || currentUrl === '/') {
+            const step = data.currentStep;
+            if (step >= 2 && step <= 3) {
+              const target = step === 2 ? AppRoutes.Onboarding.Profile : AppRoutes.Onboarding.Experience;
+              console.log(`➡️ Onboarding INCOMPLETO → Retomando en paso ${step}: ${target}`);
+              setTimeout(() => {
+                this.router.navigate([target]);
+              }, 300);
+            } else if (step === 1) {
+              // Si el paso es 1, ir al perfil (primer paso real del onboarding)
+              console.log('➡️ Paso 1 detectado → Iniciando en Profile');
+              setTimeout(() => {
+                this.router.navigate([AppRoutes.Onboarding.Profile]);
+              }, 300);
             }
+          } else {
+            console.log('⏸️ No redirigir desde URL:', currentUrl);
           }
         })
       ),
@@ -158,7 +217,7 @@ export class OnboardingEffects implements OnInitEffects {
           // y no está ya en una ruta de onboarding
           if (isAuthenticated && !this.router.url.includes('/onboarding')) {
             console.log('➡️ Primer login detectado. Navegando al paso 2...');
-            this.router.navigate(['/onboarding/step2']);
+            this.router.navigate([AppRoutes.Onboarding.Profile]);
           }
         })
       ),
@@ -191,20 +250,55 @@ export class OnboardingEffects implements OnInitEffects {
         console.log('   - FormData COMPLETO a guardar:', completeFormData);
         console.log('   - isCompleted:', isCompleted);
         
-        return this.onboardingService.saveProgress(currentStep, completeFormData, isCompleted || false).pipe(
-          map(() => {
+        // SIEMPRE guardar con isCompleted=false, el backend solo acepta completar via /complete endpoint
+        return this.onboardingService.saveProgress(currentStep, completeFormData, false).pipe(
+          switchMap(() => {
             console.log('✅ Progreso guardado exitosamente en el backend');
             
-            // Si se marcó como completado, disparar la acción de éxito
+            // Si el usuario quiere completar, llamar al endpoint /complete
             if (isCompleted) {
-              console.log('🎉 Onboarding marcado como completado');
-              // Despachar la acción de completeSuccess para actualizar el estado
-              setTimeout(() => {
-                this.store.dispatch(OnboardingActions.completeOnboardingSuccess());
-              }, 500);
+              console.log('🎯 Llamando a /api/onboarding/complete para finalizar...');
+              return this.onboardingService.completeOnboarding().pipe(
+                map(() => {
+                  console.log('🎉 Onboarding completado exitosamente via endpoint /complete');
+                  // Despachar la acción de completeSuccess para actualizar el estado
+                  setTimeout(() => {
+                    this.store.dispatch(OnboardingActions.completeOnboardingSuccess());
+                  }, 500);
+                  return OnboardingActions.saveProgressSuccess();
+                }),
+                catchError((completeError) => {
+                  console.error('❌ Error al completar onboarding:', completeError);
+                  
+                  // Si el error es 400 y dice que el perfil ya existe, tratarlo como éxito
+                  const errorMessage = completeError.error?.message || '';
+                  const isProfileAlreadyExists = completeError.status === 400 && 
+                    errorMessage.includes('Ya existe un perfil profesional');
+                  
+                  if (isProfileAlreadyExists) {
+                    console.warn('⚠️ Perfil ya existe - Marcando como completado y navegando al dashboard');
+                    // Marcar como completado en el store local
+                    setTimeout(() => {
+                      this.store.dispatch(OnboardingActions.completeOnboardingSuccess());
+                    }, 500);
+                    return of(OnboardingActions.saveProgressSuccess());
+                  }
+                  
+                  console.error('📋 Detalles del error de /complete:', {
+                    status: completeError.status,
+                    statusText: completeError.statusText,
+                    message: errorMessage,
+                    errors: completeError.error?.errors,
+                    fullError: completeError.error
+                  });
+                  return of(OnboardingActions.saveProgressFailure({
+                    error: errorMessage || 'Error al completar onboarding'
+                  }));
+                })
+              );
             }
             
-            return OnboardingActions.saveProgressSuccess();
+            return of(OnboardingActions.saveProgressSuccess());
           }),
           catchError((error) => {
             console.error('❌ Error guardando progreso:', error);
@@ -265,8 +359,11 @@ export class OnboardingEffects implements OnInitEffects {
       this.actions$.pipe(
         ofType(OnboardingActions.completeOnboardingSuccess),
         tap(() => {
-          console.log('✅ Redirigiendo al dashboard para revisar perfil...');
-          this.router.navigate(['/dashboard']);
+          console.log('✅ Onboarding completado. Redirigiendo al dashboard...');
+          // Pequeño delay para asegurar que el estado se actualizó
+          setTimeout(() => {
+            this.router.navigate([AppRoutes.Dashboard]);
+          }, 500);
         })
       ),
     { dispatch: false }

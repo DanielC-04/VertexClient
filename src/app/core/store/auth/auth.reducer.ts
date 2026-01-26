@@ -1,6 +1,12 @@
+// Third-party Libraries
 import { createReducer, on } from '@ngrx/store';
+
+// Core - Models & Actions
 import { User } from '../../models';
 import * as AuthActions from './auth.actions';
+
+// Core - Constants
+import { StorageKeys } from '../../constants';
 
 /**
  * Auth State - NgRx Store
@@ -19,8 +25,8 @@ export interface AuthState {
  */
 function getInitialAuthState(): AuthState {
   try {
-    const token = localStorage.getItem('jwt_token');
-    const userData = localStorage.getItem('user_data');
+    const token = localStorage.getItem(StorageKeys.JwtToken);
+    const userData = localStorage.getItem(StorageKeys.UserData);
     
     if (token && userData) {
       const user = JSON.parse(userData);

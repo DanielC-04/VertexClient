@@ -22,7 +22,7 @@
         </div>
 
         <!-- Jobs FormArray (Control Flow @for) -->
-        <div formArrayName="jobs" class="jobs-list">
+        <div [formArrayName]="FormKeys.Jobs" class="jobs-list">
           @for (job of jobs.controls; track $index) {
             <div [formGroupName]="$index" class="job-item">
               <div class="job-header">
@@ -44,12 +44,12 @@
                     <label>Empresa *</label>
                     <input 
                       type="text" 
-                      formControlName="company"
+                      [formControlName]="FormKeys.Company"
                       placeholder="ej: Microsoft, Google"
-                      [class.error]="isJobFieldInvalid($index, 'company')"
+                      [class.error]="isJobFieldInvalid($index, FormKeys.Company)"
                     />
-                    @if (isJobFieldInvalid($index, 'company')) {
-                      <span class="error-message">{{ getJobFieldError($index, 'company') }}</span>
+                    @if (isJobFieldInvalid($index, FormKeys.Company)) {
+                      <span class="error-message">{{ getJobFieldError($index, FormKeys.Company) }}</span>
                     }
                   </div>
 
@@ -57,12 +57,12 @@
                     <label>Cargo *</label>
                     <input 
                       type="text" 
-                      formControlName="position"
+                      [formControlName]="FormKeys.Position"
                       placeholder="ej: Senior Developer"
-                      [class.error]="isJobFieldInvalid($index, 'position')"
+                      [class.error]="isJobFieldInvalid($index, FormKeys.Position)"
                     />
-                    @if (isJobFieldInvalid($index, 'position')) {
-                      <span class="error-message">{{ getJobFieldError($index, 'position') }}</span>
+                    @if (isJobFieldInvalid($index, FormKeys.Position)) {
+                      <span class="error-message">{{ getJobFieldError($index, FormKeys.Position) }}</span>
                     }
                   </div>
                 </div>
@@ -73,12 +73,12 @@
                     <label>Fecha Inicio *</label>
                     <input 
                       type="date" 
-                      formControlName="startDate"
+                      [formControlName]="FormKeys.StartDate"
                       [max]="maxDate"
-                      [class.error]="isJobFieldInvalid($index, 'startDate')"
+                      [class.error]="isJobFieldInvalid($index, FormKeys.StartDate)"
                     />
-                    @if (isJobFieldInvalid($index, 'startDate')) {
-                      <span class="error-message">{{ getJobFieldError($index, 'startDate') }}</span>
+                    @if (isJobFieldInvalid($index, FormKeys.StartDate)) {
+                      <span class="error-message">{{ getJobFieldError($index, FormKeys.StartDate) }}</span>
                     }
                   </div>
 
@@ -86,12 +86,12 @@
                     <label>Fecha Fin</label>
                     <input 
                       type="date" 
-                      formControlName="endDate"
+                      [formControlName]="FormKeys.EndDate"
                       [max]="maxDate"
-                      [class.error]="isJobFieldInvalid($index, 'endDate')"
+                      [class.error]="isJobFieldInvalid($index, FormKeys.EndDate)"
                     />
-                    @if (isJobFieldInvalid($index, 'endDate')) {
-                      <span class="error-message">{{ getJobFieldError($index, 'endDate') }}</span>
+                    @if (isJobFieldInvalid($index, FormKeys.EndDate)) {
+                      <span class="error-message">{{ getJobFieldError($index, FormKeys.EndDate) }}</span>
                     }
                   </div>
                 </div>
@@ -101,7 +101,7 @@
                   <label>
                     <input 
                       type="checkbox" 
-                      formControlName="isCurrent"
+                      [formControlName]="FormKeys.IsCurrent"
                       (change)="onCurrentJobChange($index)"
                     />
                     <span>Trabajo actual</span>

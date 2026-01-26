@@ -1,1 +1,1 @@
-export { DashboardComponent } from './dashboard.component';
+export { DashboardComponent } from './components/dashboard/dashboard.component';

@@ -1,23 +1,39 @@
+// Angular Core
 import { Component, inject, OnInit, signal, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+
+// Third-party Libraries
 import { Store } from '@ngrx/store';
 import { take, debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { Subject, takeUntil } from 'rxjs';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import * as OnboardingActions from '../../core/store/onboarding/onboarding.actions';
-import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
-import * as AuthSelectors from '../../core/store/auth/auth.selectors';
-import { ProfileData, Skill } from '../../core/models';
+
+// Core - Store
+import * as OnboardingActions from '../../../../core/store/onboarding/onboarding.actions';
+import * as OnboardingSelectors from '../../../../core/store/onboarding/onboarding.selectors';
+import * as AuthSelectors from '../../../../core/store/auth/auth.selectors';
+
+// Core - Models, Validators, Constants
+import { ProfileData, Skill } from '../../../../core/models';
 import { 
   noEmojiValidator, 
   safeTextValidator, 
   maxLengthWithMessage,
   minLengthWithMessage,
-  noWhitespaceValidator
-} from '../../core/validators';
-import { getSkillFieldError, ValidationMessages } from '../../core/validators';
+  noWhitespaceValidator,
+  getSkillFieldError, 
+  ValidationMessages
+} from '../../../../core/validators';
+import { 
+  ProfileFormKeys, 
+  SkillFormKeys, 
+  OnboardingSteps, 
+  SkillLevelsArray,
+  ValidationConfig,
+  AppRoutes
+} from '../../../../core/constants';
 
 /**
  * Profile Component - Standalone (Angular 21)
@@ -45,7 +61,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   // Signals
-  currentStep = signal(2);
+  currentStep = signal(OnboardingSteps.Profile);
   
   // Form
   profileForm: FormGroup;
@@ -56,30 +72,33 @@ export class ProfileComponent implements OnInit, OnDestroy {
   user$ = this.store.select(AuthSelectors.selectUser);
 
   // Skill levels para dropdown
-  skillLevels: Array<'Básico' | 'Intermedio' | 'Avanzado' | 'Experto'> = [
-    'Básico',
-    'Intermedio',
-    'Avanzado',
-    'Experto'
-  ];
+  readonly skillLevels = SkillLevelsArray;
+
+  // Form keys para template (expuestos como getters readonly)
+  readonly FormKeys = {
+    Summary: ProfileFormKeys.Summary,
+    Skills: ProfileFormKeys.Skills,
+    SkillName: SkillFormKeys.Name,
+    SkillLevel: SkillFormKeys.Level,
+  };
 
   constructor() {
     this.profileForm = this.fb.group({
-      summary: ['', [
+      [ProfileFormKeys.Summary]: ['', [
         Validators.required,
         noWhitespaceValidator(),
-        minLengthWithMessage(20),
-        maxLengthWithMessage(500),
+        minLengthWithMessage(ValidationConfig.Summary.MinLength),
+        maxLengthWithMessage(ValidationConfig.Summary.MaxLength),
         noEmojiValidator(),
         safeTextValidator()
       ]],
-      skills: this.fb.array([], Validators.required)
+      [ProfileFormKeys.Skills]: this.fb.array([], Validators.required)
     });
   }
 
   ngOnInit(): void {
     // Establecer checkpoint en paso 2 (para resiliencia F5)
-    this.store.dispatch(OnboardingActions.setCurrentStep({ step: 2 }));
+    this.store.dispatch(OnboardingActions.setCurrentStep({ step: OnboardingSteps.Profile }));
 
     // Cargar datos previos desde NgRx Store - usar take(1) para evitar múltiples cargas
     this.formData$.pipe(take(1)).subscribe(formData => {
@@ -99,11 +118,11 @@ export class ProfileComponent implements OnInit, OnDestroy {
       }
     });
 
-    // Auto-guardado: guardar cambios mientras el usuario escribe (con debounce de 2 segundos)
+    // Auto-guardado: guardar cambios mientras el usuario escribe
     this.profileForm.valueChanges
       .pipe(
         takeUntil(this.destroy$),
-        debounceTime(2000), // Esperar 2 segundos después del último cambio
+        debounceTime(ValidationConfig.AutoSaveDebounce),
         distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr))
       )
       .subscribe(() => {
@@ -123,7 +142,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
    * Getter para FormArray de Skills (tipado)
    */
   get skills(): FormArray {
-    return this.profileForm.get('skills') as FormArray;
+    return this.profileForm.get(ProfileFormKeys.Skills) as FormArray;
   }
 
   /**
@@ -131,15 +150,15 @@ export class ProfileComponent implements OnInit, OnDestroy {
    */
   createSkillFormGroup(skill?: Skill): FormGroup {
     return this.fb.group({
-      name: [skill?.name || '', [
+      [SkillFormKeys.Name]: [skill?.name || '', [
         Validators.required,
         noWhitespaceValidator(),
-        minLengthWithMessage(2),
-        maxLengthWithMessage(50),
+        minLengthWithMessage(ValidationConfig.Skill.NameMinLength),
+        maxLengthWithMessage(ValidationConfig.Skill.NameMaxLength),
         noEmojiValidator(),
         safeTextValidator()
       ]],
-      level: [skill?.level || 'Básico', Validators.required]
+      [SkillFormKeys.Level]: [skill?.level || SkillLevelsArray[0], Validators.required]
     });
   }
 
@@ -174,7 +193,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
     
     // 1. Cargar el campo summary
     this.profileForm.patchValue({
-      summary: profile.summary || ''
+      [ProfileFormKeys.Summary]: profile.summary || ''
     });
 
     // 2. Limpiar y recrear el FormArray de skills
@@ -193,7 +212,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
     }
     
     console.log('✅ Formulario cargado:');
-    console.log('   - Summary:', this.profileForm.get('summary')?.value);
+    console.log('   - Summary:', this.profileForm.get(ProfileFormKeys.Summary)?.value);
     console.log('   - Total skills:', this.skills.length);
     console.log('   - Valor del formulario:', this.profileForm.value);
   }
@@ -221,7 +240,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
         // Solo actualizar store y guardar en backend, NO navegar
         this.store.dispatch(OnboardingActions.updateFormData({ formData }));
         this.store.dispatch(OnboardingActions.saveProgress({
-          currentStep: 2,
+          currentStep: OnboardingSteps.Profile,
           formData
         }));
       });
@@ -271,15 +290,19 @@ export class ProfileComponent implements OnInit, OnDestroy {
           // Actualizar store local
           this.store.dispatch(OnboardingActions.updateFormData({ formData }));
 
-          // Guardar progreso en backend y avanzar el checkpoint al paso 3
+          // Guardar progreso en backend
           this.store.dispatch(OnboardingActions.saveProgress({
-            currentStep: 3,
+            currentStep: OnboardingSteps.Experience,
             formData
           }));
 
-          // Navegar al siguiente paso
-          this.store.dispatch(OnboardingActions.setCurrentStep({ step: 3 }));
-          this.router.navigate(['/onboarding/step3']);
+          // Actualizar paso actual y navegar
+          this.store.dispatch(OnboardingActions.setCurrentStep({ step: OnboardingSteps.Experience }));
+          
+          // Navegar después de un pequeño delay para que el save se complete
+          setTimeout(() => {
+            this.router.navigate([AppRoutes.Onboarding.Experience]);
+          }, 300);
         });
       });
     } else {
@@ -293,7 +316,7 @@ export class ProfileComponent implements OnInit, OnDestroy {
    * Volver al paso anterior (login)
    */
   onPrevious(): void {
-    this.router.navigate(['/login']);
+    this.router.navigate([AppRoutes.Login]);
   }
 
   /**

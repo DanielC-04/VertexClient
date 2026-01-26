@@ -1,2 +1,2 @@
-export * from './profile.component';
-export * from './experience.component';
+export * from './components/profile/profile.component';
+export * from './components/experience/experience.component';

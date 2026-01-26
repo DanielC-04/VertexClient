@@ -1,9 +1,15 @@
+// Angular Core
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+
+// Third-party Libraries
 import { Observable } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
+
+// Core - Environment & Models
 import { environment } from '../../../environments/environment';
 import { SaveOnboardingDto, ResumeOnboardingDto, OnboardingFormData, OnboardingData } from '../models';
+import { ApiEndpoints } from '../constants';
 
 /**
  * Onboarding Service
@@ -15,7 +21,7 @@ import { SaveOnboardingDto, ResumeOnboardingDto, OnboardingFormData, OnboardingD
 })
 export class OnboardingService {
   private http = inject(HttpClient);
-  private readonly API_URL = `${environment.apiUrl}/api/onboarding`;
+  private readonly baseUrl = environment.apiUrl;
 
   /**
    * Guardar progreso del formulario
@@ -67,7 +73,7 @@ export class OnboardingService {
     console.log('📤 DTO completo a enviar al backend:', dto);
     console.log('🔍 DTO como JSON:', JSON.stringify(dto, null, 2));
     
-    return this.http.post<any>(`${this.API_URL}/save`, dto).pipe(
+    return this.http.post<any>(`${this.baseUrl}${ApiEndpoints.Onboarding.Save}`, dto).pipe(
       tap(response => console.log('✅ Respuesta del backend:', response)),
       catchError(error => {
         console.error('❌ Error detallado al guardar:', {
@@ -89,7 +95,7 @@ export class OnboardingService {
    * Criterio de Aceptación #1: Resiliencia F5
    */
   resumeProgress(): Observable<ResumeOnboardingDto> {
-    return this.http.get<ResumeOnboardingDto>(`${this.API_URL}/resume`);
+    return this.http.get<ResumeOnboardingDto>(`${this.baseUrl}${ApiEndpoints.Onboarding.Resume}`);
   }
 
   /**
@@ -100,6 +106,6 @@ export class OnboardingService {
    */
   completeOnboarding(): Observable<any> {
     // Body vacío porque backend extrae userId del token JWT
-    return this.http.post<any>(`${this.API_URL}/complete`, null);
+    return this.http.post<any>(`${this.baseUrl}${ApiEndpoints.Onboarding.Complete}`, null);
   }
 }

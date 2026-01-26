@@ -1,1 +1,1 @@
-export { LandingComponent } from './landing.component';
+export { LandingComponent } from './components/landing/landing.component';

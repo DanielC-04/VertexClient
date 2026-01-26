@@ -1,8 +1,14 @@
+// Angular Core
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+
+// Third-party Libraries
 import { Observable, tap } from 'rxjs';
+
+// Core - Environment, Models & Constants
 import { environment } from '../../../environments/environment';
 import { AuthResponse, LoginCredentials, RegisterCredentials, User } from '../models';
+import { ApiEndpoints, StorageKeys } from '../constants';
 
 /**
  * Auth Service
@@ -14,14 +20,14 @@ import { AuthResponse, LoginCredentials, RegisterCredentials, User } from '../mo
 })
 export class AuthService {
   private http = inject(HttpClient);
-  private readonly API_URL = `${environment.apiUrl}/api/auth`;
+  private readonly baseUrl = environment.apiUrl;
 
   /**
    * Login de usuario
    * POST /api/auth/login
    */
   login(credentials: LoginCredentials): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.API_URL}/login`, credentials);
+    return this.http.post<AuthResponse>(`${this.baseUrl}${ApiEndpoints.Auth.Login}`, credentials);
   }
 
   /**
@@ -29,7 +35,7 @@ export class AuthService {
    * POST /api/auth/register
    */
   register(credentials: RegisterCredentials): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.API_URL}/register`, credentials);
+    return this.http.post<AuthResponse>(`${this.baseUrl}${ApiEndpoints.Auth.Register}`, credentials);
   }
 
   /**
@@ -37,8 +43,8 @@ export class AuthService {
    * Limpia localStorage y estado
    */
   logout(): void {
-    localStorage.removeItem('jwt_token');
-    localStorage.removeItem('user_data');
+    localStorage.removeItem(StorageKeys.JwtToken);
+    localStorage.removeItem(StorageKeys.UserData);
   }
 
   /**
@@ -46,7 +52,7 @@ export class AuthService {
    * Útil para guards y checks iniciales
    */
   isAuthenticated(): boolean {
-    const token = localStorage.getItem('jwt_token');
+    const token = localStorage.getItem(StorageKeys.JwtToken);
     return !!token;
   }
 
@@ -54,7 +60,7 @@ export class AuthService {
    * Obtener usuario del localStorage
    */
   getCurrentUser(): User | null {
-    const userData = localStorage.getItem('user_data');
+    const userData = localStorage.getItem(StorageKeys.UserData);
     return userData ? JSON.parse(userData) : null;
   }
 
@@ -62,6 +68,6 @@ export class AuthService {
    * Obtener token JWT
    */
   getToken(): string | null {
-    return localStorage.getItem('jwt_token');
+    return localStorage.getItem(StorageKeys.JwtToken);
   }
 }

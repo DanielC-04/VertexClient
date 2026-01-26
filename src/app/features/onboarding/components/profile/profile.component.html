@@ -12,11 +12,11 @@
       <form [formGroup]="profileForm" class="form-layout">
         <!-- Summary -->
         <div class="summary-block">
-          <label for="summary" class="label">Resumen Profesional * (mínimo 20 caracteres)</label>
-          <textarea id="summary" formControlName="summary" rows="4" class="textarea" placeholder="Escribe un breve resumen de tu trayectoria profesional..."></textarea>
+          <label [for]="FormKeys.Summary" class="label">Resumen Profesional * (mínimo 20 caracteres)</label>
+          <textarea [id]="FormKeys.Summary" [formControlName]="FormKeys.Summary" rows="4" class="textarea" placeholder="Escribe un breve resumen de tu trayectoria profesional..."></textarea>
           <div class="summary-meta">
-            <span class="chars">{{ profileForm.get('summary')?.value?.length || 0 }} / 20</span>
-            @if (isFieldInvalid('summary')) { <span class="error-message">{{ getFieldError('summary') }}</span> }
+            <span class="chars">{{ profileForm.get(FormKeys.Summary)?.value?.length || 0 }} / 20</span>
+            @if (isFieldInvalid(FormKeys.Summary)) { <span class="error-message">{{ getFieldError(FormKeys.Summary) }}</span> }
           </div>
         </div>
 
@@ -27,7 +27,7 @@
             <button type="button" class="btn-add" (click)="addSkill()"> <span class="plus">+</span> Agregar Habilidad</button>
           </div>
 
-          <div formArrayName="skills" class="skills-list">
+          <div [formArrayName]="FormKeys.Skills" class="skills-list">
             @for (skill of skills.controls; track $index) {
               <div [formGroupName]="$index" class="skill-card">
                 <button type="button" class="skill-delete" (click)="removeSkill($index)" [disabled]="skills.length === 1">✕</button>
@@ -35,15 +35,15 @@
                 <div class="skill-grid">
                   <div>
                     <label class="field-label">Nombre *</label>
-                    <input type="text" formControlName="name" class="field-input" placeholder="Ej: Angular" [class.error]="isSkillFieldInvalid($index, 'name')" />
-                    @if (isSkillFieldInvalid($index, 'name')) { <small class="error-message">{{ getSkillFieldError($index, 'name') }}</small> }
+                    <input type="text" [formControlName]="FormKeys.SkillName" class="field-input" placeholder="Ej: Angular" [class.error]="isSkillFieldInvalid($index, FormKeys.SkillName)" />
+                    @if (isSkillFieldInvalid($index, FormKeys.SkillName)) { <small class="error-message">{{ getSkillFieldError($index, FormKeys.SkillName) }}</small> }
                   </div>
                   <div>
                     <label class="field-label">Nivel *</label>
-                    <select formControlName="level" class="field-input" [class.error]="isSkillFieldInvalid($index, 'level')">
+                    <select [formControlName]="FormKeys.SkillLevel" class="field-input" [class.error]="isSkillFieldInvalid($index, FormKeys.SkillLevel)">
                       @for (level of skillLevels; track level) { <option [value]="level">{{ level }}</option> }
                     </select>
-                    @if (isSkillFieldInvalid($index, 'level')) { <small class="error-message">{{ getSkillFieldError($index, 'level') }}</small> }
+                    @if (isSkillFieldInvalid($index, FormKeys.SkillLevel)) { <small class="error-message">{{ getSkillFieldError($index, FormKeys.SkillLevel) }}</small> }
                   </div>
                 </div>
               </div>

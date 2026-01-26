@@ -1,24 +1,39 @@
+// Angular Core
 import { Component, inject, OnInit, signal, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { Router } from '@angular/router';
+
+// Third-party Libraries
 import { Store } from '@ngrx/store';
 import { combineLatest, Subject } from 'rxjs';
 import { take, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import * as OnboardingActions from '../../core/store/onboarding/onboarding.actions';
-import * as OnboardingSelectors from '../../core/store/onboarding/onboarding.selectors';
-import * as AuthSelectors from '../../core/store/auth/auth.selectors';
-import { ExperienceData, Job } from '../../core/models';
+
+// Core - Store
+import * as OnboardingActions from '../../../../core/store/onboarding/onboarding.actions';
+import * as OnboardingSelectors from '../../../../core/store/onboarding/onboarding.selectors';
+import * as AuthSelectors from '../../../../core/store/auth/auth.selectors';
+
+// Core - Models, Validators, Constants
+import { ExperienceData, Job } from '../../../../core/models';
 import {
   noEmojiValidator,
   safeTextValidator,
   maxLengthWithMessage,
   minLengthWithMessage,
   noWhitespaceValidator,
-  dateNotFutureValidator
-} from '../../core/validators';
-import { getJobFieldError, ValidationMessages } from '../../core/validators';
+  dateNotFutureValidator,
+  getJobFieldError,
+  ValidationMessages
+} from '../../../../core/validators';
+import {
+  ExperienceFormKeys,
+  JobFormKeys,
+  OnboardingSteps,
+  ValidationConfig,
+  AppRoutes
+} from '../../../../core/constants';
 
 /**
  * Experience Component - Standalone (Angular 21)
@@ -46,7 +61,7 @@ export class ExperienceComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   // Signals
-  currentStep = signal(3);
+  currentStep = signal(OnboardingSteps.Experience);
   
   // Fecha máxima (hoy) para los inputs de fecha
   maxDate: string;
@@ -60,19 +75,29 @@ export class ExperienceComponent implements OnInit, OnDestroy {
   loading$ = this.store.select(OnboardingSelectors.selectOnboardingLoading);
   user$ = this.store.select(AuthSelectors.selectUser);
 
+  // Form keys para template (expuestos como getters readonly)
+  readonly FormKeys = {
+    Jobs: ExperienceFormKeys.Jobs,
+    Company: JobFormKeys.Company,
+    Position: JobFormKeys.Position,
+    StartDate: JobFormKeys.StartDate,
+    EndDate: JobFormKeys.EndDate,
+    IsCurrent: JobFormKeys.IsCurrent,
+  };
+
   constructor() {
     // Configurar fecha máxima (hoy) en formato YYYY-MM-DD
     const today = new Date();
     this.maxDate = today.toISOString().split('T')[0];
     
     this.experienceForm = this.fb.group({
-      jobs: this.fb.array([], [Validators.required, Validators.minLength(1)])
+      [ExperienceFormKeys.Jobs]: this.fb.array([], [Validators.required, Validators.minLength(1)])
     });
   }
 
   ngOnInit(): void {
     // Guardar que estamos en el paso 3 (para resiliencia F5)
-    this.store.dispatch(OnboardingActions.setCurrentStep({ step: 3 }));
+    this.store.dispatch(OnboardingActions.setCurrentStep({ step: OnboardingSteps.Experience }));
 
     // Cargar datos previos desde NgRx Store - usar take(1) para evitar múltiples cargas
     this.formData$.pipe(take(1)).subscribe(formData => {
@@ -92,11 +117,11 @@ export class ExperienceComponent implements OnInit, OnDestroy {
       }
     });
 
-    // Auto-guardado: guardar cambios mientras el usuario escribe (con debounce de 2 segundos)
+    // Auto-guardado: guardar cambios mientras el usuario escribe
     this.experienceForm.valueChanges
       .pipe(
         takeUntil(this.destroy$),
-        debounceTime(2000),
+        debounceTime(ValidationConfig.AutoSaveDebounce),
         distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr))
       )
       .subscribe(() => {
@@ -116,7 +141,7 @@ export class ExperienceComponent implements OnInit, OnDestroy {
    * Getter para FormArray de Jobs (tipado)
    */
   get jobs(): FormArray {
-    return this.experienceForm.get('jobs') as FormArray;
+    return this.experienceForm.get(ExperienceFormKeys.Jobs) as FormArray;
   }
 
   /**
@@ -124,30 +149,30 @@ export class ExperienceComponent implements OnInit, OnDestroy {
    */
   createJobFormGroup(job?: Job): FormGroup {
     return this.fb.group({
-      company: [job?.company || '', [
+      [JobFormKeys.Company]: [job?.company || '', [
         Validators.required,
         noWhitespaceValidator(),
-        minLengthWithMessage(2),
-        maxLengthWithMessage(100),
+        minLengthWithMessage(ValidationConfig.Job.CompanyMinLength),
+        maxLengthWithMessage(ValidationConfig.Job.CompanyMaxLength),
         noEmojiValidator(),
         safeTextValidator()
       ]],
-      position: [job?.position || '', [
+      [JobFormKeys.Position]: [job?.position || '', [
         Validators.required,
         noWhitespaceValidator(),
-        minLengthWithMessage(2),
-        maxLengthWithMessage(100),
+        minLengthWithMessage(ValidationConfig.Job.PositionMinLength),
+        maxLengthWithMessage(ValidationConfig.Job.PositionMaxLength),
         noEmojiValidator(),
         safeTextValidator()
       ]],
-      startDate: [job?.startDate || '', [
+      [JobFormKeys.StartDate]: [job?.startDate || '', [
         Validators.required,
         dateNotFutureValidator()
       ]],
-      endDate: [{ value: job?.endDate || '', disabled: job?.isCurrent || false }, [
+      [JobFormKeys.EndDate]: [{ value: job?.endDate || '', disabled: job?.isCurrent || false }, [
         dateNotFutureValidator()
       ]],
-      isCurrent: [job?.isCurrent || false]
+      [JobFormKeys.IsCurrent]: [job?.isCurrent || false]
     });
   }
 
@@ -175,8 +200,8 @@ export class ExperienceComponent implements OnInit, OnDestroy {
    */
   onCurrentJobChange(index: number): void {
     const jobGroup = this.jobs.at(index) as FormGroup;
-    const isCurrent = jobGroup.get('isCurrent')?.value;
-    const endDateControl = jobGroup.get('endDate');
+    const isCurrent = jobGroup.get(JobFormKeys.IsCurrent)?.value;
+    const endDateControl = jobGroup.get(JobFormKeys.EndDate);
 
     if (isCurrent) {
       endDateControl?.disable();
@@ -248,7 +273,7 @@ export class ExperienceComponent implements OnInit, OnDestroy {
         // Solo actualizar store y guardar en backend, NO navegar
         this.store.dispatch(OnboardingActions.updateFormData({ formData }));
         this.store.dispatch(OnboardingActions.saveProgress({
-          currentStep: 3,
+          currentStep: OnboardingSteps.Experience,
           formData
         }));
       });
@@ -266,11 +291,12 @@ export class ExperienceComponent implements OnInit, OnDestroy {
         }))
       };
       
-      // Obtener usuario y formData del store en una sola suscripción
+      // Obtener usuario, formData e isCompleted del store
       combineLatest([
         this.store.select(AuthSelectors.selectUser),
-        this.store.select(OnboardingSelectors.selectFormData)
-      ]).pipe(take(1)).subscribe(([user, currentFormData]) => {
+        this.store.select(OnboardingSelectors.selectFormData),
+        this.store.select(OnboardingSelectors.selectIsCompleted)
+      ]).pipe(take(1)).subscribe(([user, currentFormData, isAlreadyCompleted]) => {
         const completeFormData = {
           personalInfo: currentFormData.personalInfo || {
             fullName: user?.fullName || '',
@@ -281,27 +307,38 @@ export class ExperienceComponent implements OnInit, OnDestroy {
         };
         
         console.log('💾 Completando con datos completos:', completeFormData);
+        console.log('📊 Estado actual: isCompleted =', isAlreadyCompleted);
         
         // Actualizar store local primero
         this.store.dispatch(OnboardingActions.updateFormData({ 
           formData: completeFormData
         }));
 
-        // Guardar progreso del paso 3 marcándolo como completado
-        // El backend debería disparar la notificación SignalR automáticamente
-        this.store.dispatch(OnboardingActions.saveProgress({
-          currentStep: 3,
-          formData: completeFormData,
-          isCompleted: true // <-- Marcar como completado
-        }));
-        
-        console.log('🎉 Completando onboarding con isCompleted=true...');
-        console.log('⏳ Esperando notificación SignalR del backend...');
-        
-        // Esperar para que llegue la notificación SignalR antes de navegar
-        setTimeout(() => {
-          this.router.navigate(['/dashboard']);
-        }, 3000);
+        // Si ya está completado, solo guardar los cambios (NO intentar completar de nuevo)
+        if (isAlreadyCompleted) {
+          console.log('✏️ Editando perfil existente - solo guardando cambios...');
+          this.store.dispatch(OnboardingActions.saveProgress({
+            currentStep: OnboardingSteps.Experience,
+            formData: completeFormData,
+            isCompleted: false // NO intentar completar de nuevo
+          }));
+          
+          // Mostrar mensaje y navegar al dashboard
+          setTimeout(() => {
+            this.message.success('Cambios guardados exitosamente');
+            this.router.navigate([AppRoutes.Dashboard]);
+          }, 1000);
+        } else {
+          // Primera vez completando: marcar como completado
+          console.log('🎉 Primera vez completando onboarding - marcando como completado...');
+          this.store.dispatch(OnboardingActions.saveProgress({
+            currentStep: OnboardingSteps.Experience,
+            formData: completeFormData,
+            isCompleted: true
+          }));
+          
+          console.log('⏳ El effect completeOnboardingSuccess$ navegará al dashboard...');
+        }
       });
     } else {
       this.experienceForm.markAllAsTouched();
@@ -314,8 +351,8 @@ export class ExperienceComponent implements OnInit, OnDestroy {
    * Volver al paso anterior
    */
   onPrevious(): void {
-    this.store.dispatch(OnboardingActions.setCurrentStep({ step: 2 }));
-    this.router.navigate(['/onboarding/step2']);
+    this.store.dispatch(OnboardingActions.setCurrentStep({ step: OnboardingSteps.Profile }));
+    this.router.navigate([AppRoutes.Onboarding.Profile]);
   }
 
   /**

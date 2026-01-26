@@ -1,7 +1,13 @@
+// Angular Core
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
+
+// Third-party Libraries
 import { catchError, throwError } from 'rxjs';
+
+// Core - Constants
+import { StorageKeys, AppRoutes } from '../constants';
 
 /**
  * HTTP Interceptor Funcional (Angular 21)
@@ -16,7 +22,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   
   // Obtener token del localStorage (sincronizado con NgRx)
-  const token = localStorage.getItem('jwt_token');
+  const token = localStorage.getItem(StorageKeys.JwtToken);
   
   // Clonar la petición y agregar el token si existe
   let authReq = req;
@@ -32,9 +38,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       // Error 401: No autorizado - redirigir al login
       if (error.status === 401) {
         console.warn('🔒 Token inválido o expirado. Redirigiendo al login...');
-        localStorage.removeItem('jwt_token');
-        localStorage.removeItem('user_data');
-        router.navigate(['/login']);
+        localStorage.removeItem(StorageKeys.JwtToken);
+        localStorage.removeItem(StorageKeys.UserData);
+        router.navigate([AppRoutes.Login]);
       }
       
       // Error 403: Prohibido

@@ -1,6 +1,7 @@
 import { Component, HostBinding } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
+import { AppRoutes } from '../../../../core/constants';
 
 @Component({
   selector: 'app-landing',
@@ -33,6 +34,6 @@ export class LandingComponent {
   }
 
   navigateToLogin(): void {
-    this.router.navigate(['/login']);
+    this.router.navigate([AppRoutes.Login]);
   }
 }

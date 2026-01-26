@@ -5,9 +5,9 @@ import { Router, RouterModule } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { Subject, takeUntil } from 'rxjs';
 import { NzMessageService } from 'ng-zorro-antd/message';
-import * as AuthActions from '../../core/store/auth/auth.actions';
-import * as AuthSelectors from '../../core/store/auth/auth.selectors';
-import { strongPasswordValidator } from '../../core/validators';
+import * as AuthActions from '../../../../core/store/auth/auth.actions';
+import * as AuthSelectors from '../../../../core/store/auth/auth.selectors';
+import { strongPasswordValidator } from '../../../../core/validators';
 
 /**
  * Login Component - Standalone (Angular 21)

@@ -2,8 +2,9 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { NotificationService } from '../../core/services/notification.service';
-import * as AuthActions from '../../core/store/auth/auth.actions';
+import { AppRoutes } from '../../../../core/constants';
+import { NotificationService } from '../../../../core/services/notification.service';
+import * as AuthActions from '../../../../core/store/auth/auth.actions';
 
 /**
  * Success Component - Standalone (Angular 21)
@@ -189,7 +190,7 @@ export class SuccessComponent implements OnInit {
   }
 
   goToDashboard(): void {
-    this.router.navigate(['/dashboard']);
+    this.router.navigate([AppRoutes.Dashboard]);
   }
 
   logout(): void {

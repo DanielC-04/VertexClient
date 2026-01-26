@@ -1,8 +1,14 @@
+// Angular Core
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+
+// Third-party Libraries
 import { Store } from '@ngrx/store';
 import { map, take } from 'rxjs/operators';
+
+// Core - Selectors & Constants
 import { selectIsAuthenticated } from '../store/auth/auth.selectors';
+import { AppRoutes } from '../constants';
 
 /**
  * Auth Guard - CanActivateFn (Angular 21 Functional Guard)
@@ -20,7 +26,7 @@ export const authGuard: CanActivateFn = (route, state) => {
         return true;
       } else {
         console.warn('🔒 Acceso denegado. Redirigiendo al login...');
-        return router.createUrlTree(['/login']);
+        return router.createUrlTree([AppRoutes.Login]);
       }
     })
   );
